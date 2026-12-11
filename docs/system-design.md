@@ -5,8 +5,8 @@
 - **Scenario:** LiftLens is built for me and a few friends, at $0 a month, with photos that never leave the device. The [ADRs](adr/) explain single decisions and [architecture.md](architecture.md) draws the parts, but nothing said what the system as a whole has to deliver, how much it can take, how it fails or who might attack it.
 - **Obstacle:** a design can only be judged against requirements, and some gaps (a public API address, no backups) are only acceptable if they are chosen on purpose.
 - **Action:** set the requirements, checked capacity against the always-free limits with measured sizes, listed each failure mode and threat with what handles it, and recorded the risks I accept.
-- **Result:** the current design meets every requirement with a wide margin. Two limits came out of the check: a request flood can cost money before the kill switch fires, and each History load reads a user's whole history. Both have a planned fix.
-- **Troubleshooting:** the flood risk was found while writing the threat model. Reserved concurrency had looked like a cap on spend, but it caps how many requests run at once, not how many arrive.
+- **Result:** the current design meets every requirement with a wide margin. Two limits came out of the check. A request flood could cost money before the budget noticed, so a flood alarm now runs the kill switch within about 2 minutes, tested with a real burst. Each History load reads a user's whole history, which has a planned fix.
+- **Troubleshooting:** the flood risk was found while writing the threat model. Reserved concurrency had looked like a cap on spend, but it caps how many requests run at once, not how many arrive. The test burst also showed the alarm's request count includes refused requests, which is what lets a throttled flood still trip it.
 
 ## 1. Requirements
 
@@ -46,13 +46,13 @@
 | Failure | What the user sees | What handles it |
 |---|---|---|
 | Slow first request after a quiet spell | A wait of up to about 2 s | Inside the 3 s target |
-| Table over its provisioned rate | "LiftLens is busy right now. Try again in a moment." (503) | Throttled, never billed ([ADR-006](adr/006-protected-data-stack.md)); retry |
-| More than two API requests at once | "Something went wrong. Try again." (429) | Retry |
-| A bug in the API | "Something went wrong. Try again." (500, details only in the logs) | Logs kept 7 days; alarms come next |
+| Table over its provisioned rate | "LiftLens is busy right now. Try again in a moment." (503) | Throttled, never billed ([ADR-006](adr/006-protected-data-stack.md)); retry. An alarm emails me |
+| More than two API requests at once | "Something went wrong. Try again." (429) | Retry. An alarm emails me |
+| A bug in the API | "Something went wrong. Try again." (500, details only in the logs) | An alarm emails me within about 5 minutes; logs kept 7 days |
 | Sign-in expired | Sent to the sign-in page | ID tokens last an hour and refresh automatically for 30 days |
 | Cognito unavailable | Can't sign in or save | Managed service; wait |
 | Region outage (ap-south-1) | The app is down | Single region by choice; a day down is acceptable |
-| Kill switch fires (spend over $1) | The API refuses every request | Intended. Deploys are locked too; I restore by hand after finding the cause ([infra/README.md](../infra/README.md)) |
+| Kill switch fires (spend over $1, or 1,000 requests in 5 minutes) | The API refuses every request (429) | Intended. A budget trip also locks deploys; I restore by hand after finding the cause ([steps](../infra/README.md#restoring-after-the-kill-switch)) |
 | Measuring models fail to load | "The measuring models couldn't load or run on this device…" | Retry on a better connection |
 | A photo can't be trusted | A retake with a message saying how to fix it | [ADR-008](adr/008-capture-checks-and-pose-matching.md) |
 | App and API on different versions | The save is rejected with a 400 that names the problem | The API accepts only the current method and body; deploy the API before the app |
@@ -69,7 +69,7 @@
 | Reading or writing someone else's history by editing a request | The user ID comes only from a verified token: RS256 signature, issuer, audience, expiry and token type are all checked. Tests cover forged signatures, edited IDs and expired tokens | Handled |
 | Impossible or oversized values | Exact fields, value ranges, exactly three photos, a plausible ratio for each, a 2 KB cap; the server computes every ratio itself | Handled |
 | Photo leak | Photos never leave the device | Handled by design |
-| Flooding the public API to run up the bill | Reserved concurrency of 2 and the $1 kill switch. Concurrency limits parallel requests, not their rate, and rejected requests take 1 to 2 ms, so a flood could reach roughly $15 to $20 a day; AWS Budgets updates only a few times a day | Accepted until M4 (section 5) |
+| Flooding the public API to run up the bill | A flood alarm runs the kill switch at 1,000 requests in 5 minutes. Tested with a real burst: the API stopped within 2 minutes, after 1,300 requests, well inside the free million. Requests refused after that count as throttles, not invocations, so they aren't billed | Handled; a slower flood just under the line is in section 5 |
 | Guessing which emails have accounts | Cognito returns the same error whether or not an account exists | Handled |
 | Weak passwords | At least 12 characters with upper case, lower case and numbers | Partly: no MFA |
 | Password sent with the plain sign-in flow | The app uses SRP, so the password never leaves the browser; the plain flow is still enabled on the app client for command-line smoke tests | Open, in the backlog |
@@ -84,7 +84,7 @@
 | Risk | Impact | Why it's accepted | Revisit |
 |---|---|---|---|
 | No backups | A bug, a bad edit or a regional loss could wipe history that can't be retaken | Backups aren't always-free; the data is numbers only and the users are a few friends | If anyone comes to depend on their history |
-| Request flood before M4 | Several dollars, possibly more, before the kill switch fires | Nobody targets an app with under 10 users, and the fix is planned | M4: the API accepts only requests through CloudFront, checked against the free-tier rules first |
+| A slow flood just under the alarm line | At most about $1.40 a month (about 3 requests a second never trips the 1,000-in-5-minutes alarm) | Small, and the $1 budget catches it | M4: the API accepts only requests through CloudFront, checked against the free-tier rules first |
 | Single region | A regional outage takes the app down | A day down is acceptable | If availability needs change |
 | Terraform state on one laptop | Losing the laptop means importing every resource back into Terraform | S3 has no permanent free tier on this account; remote state is planned with CI | M5 |
 | Broad sign-in permissions | A stolen session could change anything in the account | Sessions are short-lived and there are no long-lived keys; narrowing it is planned | M5 ([backlog](../BACKLOG.md)) |

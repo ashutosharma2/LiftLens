@@ -422,11 +422,12 @@ erDiagram
 
 ## 14. Cost guardrails
 
-What happens when the month's bill passes $1. The kill switch only touches `Stack=app` resources; restoring service is manual.
+What happens when the month's bill passes $1, or the API gets 1,000 requests in 5 minutes. The kill switch only touches `Stack=app` resources; restoring service is manual ([steps](../infra/README.md#restoring-after-the-kill-switch)). Separate alarms email server errors and throttling through their own topic, which can't reach the kill switch.
 
 ```mermaid
 sequenceDiagram
     participant B as AWS Budgets
+    participant A as Flood alarm
     participant E as Owner's email
     participant S as SNS topic
     participant K as Kill-switch Lambda
@@ -438,6 +439,9 @@ sequenceDiagram
     Note over B: actual spend > $1 (hours of billing lag)
     B->>E: alert email
     B->>S: publish
+    Note over A: ≥ 1,000 API requests in 5 min (about 2 min to fire)
+    A->>E: alarm email
+    A->>S: publish
     S->>K: invoke (reserved concurrency 2)
     K->>T: find Project=LiftLens, Stack=app
     K->>L: reserved concurrency → 0

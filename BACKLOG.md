@@ -9,7 +9,7 @@
 
 ## Later
 - [ ] M4: serve the MediaPipe runtime and model files from S3 + CloudFront (copy-models.sh only covers local dev)
-- [ ] After M3: system-design doc (non-functional requirements decided by Ashu, capacity check, failure modes, threat model, accepted risks) + free CloudWatch alarms on API errors and throttling
+- [x] After M3: system-design doc (non-functional requirements decided by Ashu, capacity check, failure modes, threat model, accepted risks) + free CloudWatch alarms on API errors and throttling (docs/system-design.md, infra/guardrails/alarms.tf)
 - [ ] M3: once the browser signs in with SRP, decide whether to keep USER_PASSWORD_AUTH on the app client (currently there for CLI smoke tests)
 - [ ] Consider lowering the API Lambda to 128 MB (peak use 110 MB) after M3 load is known
 - [ ] Steadier ruler for the indexes (combine joints and torso length, or median of 3 photos); recompute history from stored pixel ingredients

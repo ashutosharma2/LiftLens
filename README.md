@@ -77,9 +77,12 @@ flowchart LR
     Kill --> StopCF["App CloudFront:<br/>disabled"]
     Budget --> Action["Budget action"]
     Action --> Deny["Attach deny-all to<br/>liftlens-deploy role"]
+    Flood["≥ 1,000 API requests<br/>in 5 minutes"] --> FloodAlarm["Flood alarm"]
+    FloodAlarm --> SNS
+    FloodAlarm --> Email
 ```
 
-The kill switch finds app resources by tag (`Project=LiftLens`, `Stack=app`), so it never stops itself or touches stored data. Restoring service is a manual step.
+The kill switch finds app resources by tag (`Project=LiftLens`, `Stack=app`), so it never stops itself or touches stored data. A request flood trips it within minutes instead of waiting hours for the bill, and separate alarms email me about server errors and throttling. Restoring service is a manual step ([infra/README.md](infra/README.md#restoring-after-the-kill-switch)).
 
 ## Key decisions
 

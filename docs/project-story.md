@@ -115,7 +115,13 @@ My first instinct was to run the pose model in a Lambda. When I weighed it prope
 - Started with checks only, on purpose. The workflow has read-only access to the repo and no AWS credentials, so even a broken or tampered workflow can't change anything. Plan and apply in CI wait for M4, because the repo is public, Actions logs are public too, and a printed plan would show ARNs containing the account ID.
 - Pinned each third-party action to an exact commit instead of a version tag, which can be moved to different code, and skipped a release that was only five days old.
 
-### 13. Documented as I went
+### 13. Let a flood stop the app, and tested it for real
+
+- Added four CloudWatch alarms inside the free tier. Server errors, throttled API requests and throttled table reads or writes email me through their own topic, which can't reach the kill switch.
+- Turned the flood risk into a guardrail: 1,000 or more API requests in 5 minutes runs the kill switch, minutes after a flood starts instead of hours later when the bill updates.
+- Tested it with a real burst of 1,300 requests. The API stopped within 2 minutes of the first request; I restored it from a reviewed plan, and wrote the restore steps down.
+
+### 14. Documented as I went
 
 A system-design doc (requirements, capacity check, failure modes, threat model and the risks I accept), nine ADRs, an API contract, a scoring document, 15 architecture diagrams that mark what's built and what's planned, and a README.
 
@@ -131,6 +137,7 @@ A system-design doc (requirements, capacity check, failure modes, threat model a
 - **Tested:** 93 TypeScript tests and 128 Python tests, run automatically on every pull request (the two photo parity tests skip there, since photos are never committed). The security tests include forged signatures, an edited user ID and expired tokens, and every validation rule in the API contract has a test.
 - **Live backend:** a stranger can sign up with a verified email, save a measurement and read their history. The stored item holds exactly the ten designed fields: no photo, no email, no score. After the first (cold) request of about 1.5 to 2 seconds, requests take 1 to 19 ms.
 - **The whole chain works in a real browser:** the same photo measured 1.785 in the Python reference and 1.78 in the browser. A second check-in from the same session was correctly reported as "no clear change", and the camera light goes off as soon as the photo is taken.
+- **Alarms that act:** a burst of 1,300 requests stopped the API within 2 minutes. The 20 requests sent afterwards were refused and counted as throttles, not billed invocations, so a flood now costs about nothing.
 - **Decisions on record:** nine ADRs, each with the alternatives I rejected and why.
 
 ## T: Troubleshooting
@@ -324,5 +331,5 @@ Each entry gives the problem, its root cause, the fix, and what I took away from
 **A capped API could still run up a bill.**
 - *Problem:* writing the threat model, I had treated the API's reserved concurrency of 2 as a cap on what a flood could cost.
 - *Cause:* concurrency limits how many requests run at once, not how many arrive. The API's address is public, and a request without a sign-in is rejected in 1 to 2 ms, so two slots can turn away about a thousand requests a second: roughly $15 to $20 a day in request charges, and AWS Budgets only updates a few times a day.
-- *Fix:* recorded it as an accepted risk for now, with the fix planned for M4: the API will accept only requests that come through CloudFront ([system design](system-design.md)).
+- *Fix:* a flood alarm now runs the kill switch at 1,000 requests in 5 minutes. A real test burst stopped the API within 2 minutes, well inside the free million requests, and later requests were refused without being billed. Making the API accept only requests through CloudFront stays planned for M4 ([system design](system-design.md)).
 - *Lesson:* check what a limit actually limits before relying on it.
