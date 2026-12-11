@@ -117,7 +117,7 @@ My first instinct was to run the pose model in a Lambda. When I weighed it prope
 
 ### 13. Documented as I went
 
-Nine ADRs, an API contract, a scoring document, 15 architecture diagrams that mark what's built and what's planned, and a README.
+A system-design doc (requirements, capacity check, failure modes, threat model and the risks I accept), nine ADRs, an API contract, a scoring document, 15 architecture diagrams that mark what's built and what's planned, and a README.
 
 ## R: Results
 
@@ -320,3 +320,9 @@ Each entry gives the problem, its root cause, the fix, and what I took away from
 - *Cause:* the thresholds had been calibrated with the Python reference, not with the app. Running all 28 calibration photos through the app's own code showed it's repeatable, but it differs from Python by up to 8% per photo and asks for retakes on different photos. The app runs the model on the GPU in the browser and the script on the CPU; the exact cause is still open.
 - *Fix:* recalibrated from the app's own readings (±6.2% instead of ±5.1%) and added a dev-only calibration page, so future thresholds come from what users actually run.
 - *Lesson:* calibrate the thing users run, not a reference that is supposed to match it.
+
+**A capped API could still run up a bill.**
+- *Problem:* writing the threat model, I had treated the API's reserved concurrency of 2 as a cap on what a flood could cost.
+- *Cause:* concurrency limits how many requests run at once, not how many arrive. The API's address is public, and a request without a sign-in is rejected in 1 to 2 ms, so two slots can turn away about a thousand requests a second: roughly $15 to $20 a day in request charges, and AWS Budgets only updates a few times a day.
+- *Fix:* recorded it as an accepted risk for now, with the fix planned for M4: the API will accept only requests that come through CloudFront ([system design](system-design.md)).
+- *Lesson:* check what a limit actually limits before relying on it.

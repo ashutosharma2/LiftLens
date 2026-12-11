@@ -1,0 +1,90 @@
+# System design
+
+## Summary (SOART)
+
+- **Scenario:** LiftLens is built for me and a few friends, at $0 a month, with photos that never leave the device. The [ADRs](adr/) explain single decisions and [architecture.md](architecture.md) draws the parts, but nothing said what the system as a whole has to deliver, how much it can take, how it fails or who might attack it.
+- **Obstacle:** a design can only be judged against requirements, and some gaps (a public API address, no backups) are only acceptable if they are chosen on purpose.
+- **Action:** set the requirements, checked capacity against the always-free limits with measured sizes, listed each failure mode and threat with what handles it, and recorded the risks I accept.
+- **Result:** the current design meets every requirement with a wide margin. Two limits came out of the check: a request flood can cost money before the kill switch fires, and each History load reads a user's whole history. Both have a planned fix.
+- **Troubleshooting:** the flood risk was found while writing the threat model. Reserved concurrency had looked like a cap on spend, but it caps how many requests run at once, not how many arrive.
+
+## 1. Requirements
+
+| Requirement | Target | Why |
+|---|---|---|
+| Users | Under 10: me and a few friends | V1 is personal; designing for more would add cost and moving parts nobody needs yet |
+| Speed | A save or a History load within 3 s, including the first request after a quiet spell | Measuring runs on the device and isn't part of this; the wait is only the round trip |
+| Availability | A day down is acceptable. If the kill switch stops the app, it stays off until I restore it by hand | It's a weekly habit, not something anyone depends on hour to hour |
+| Data loss | No backups; losing the history is an accepted risk (section 5) | Backups aren't in the always-free tier |
+| Cost | $0 a month; spending over $1 stops the app and locks deploys | The account has no spending cap of its own ([guardrails](../infra/README.md)) |
+| Privacy | Photos never leave the device; only numbers are stored | [ADR-002](adr/002-pose-extraction-in-browser.md) |
+| Explainability | Every score shows its formula, its inputs and one sentence | [Scoring](scoring.md) |
+
+## 2. Capacity check
+
+**Usage.** Each user checks in about once a week. One check-in makes about six API calls: History when the app opens, one History read per photo for the baseline's arm angle (three), the save, and History again after saving. Ten users checking in weekly come to roughly 300 calls a month; with extra History visits, well under 1,000.
+
+| Resource | Always-free limit | Ten users use | Headroom |
+|---|---|---|---|
+| Lambda requests | 1,000,000 a month | Under 1,000 | Over 1,000× |
+| Lambda compute | 400,000 GB-seconds a month | Under 100 (256 MB; 1 to 20 ms warm, about 2 s for a slow first request) | Over 4,000× |
+| DynamoDB storage | 25 GB | About 0.4 MB a year (a check-in is about 0.7 KB) | Effectively unlimited |
+| DynamoDB writes | 5 a second provisioned (25 free) | One per save | Ample |
+| DynamoDB reads | 5 a second provisioned (25 free) | See below | Fine for about a year of history |
+| Cognito users | 10,000 monthly active users (Lite tier) | Under 10 | 1,000× |
+| CloudWatch Logs | 5 GB a month | Kilobytes; kept 7 days | Effectively unlimited |
+| Data out to the internet | 100 GB a month | Kilobytes | Effectively unlimited |
+
+**API concurrency.** The API reserves 2 concurrent executions. A warm request takes 1 to 20 ms, so two slots handle well over a hundred requests a second; ten users never need more than two at once. A request beyond the limit is refused by Lambda (429) and the app says "Something went wrong. Try again."
+
+**Speed.** Warm requests take 1 to 20 ms on the server. The first request after a quiet spell measured 1.6 to 2 s, inside the 3 s target but without much room.
+
+**History reads grow with history.** A History load reads all of a user's check-ins in one query. Reads cost half a unit per 4 KB, so after about a year of weekly check-ins (52 items, about 36 KB) one load needs the table's full 5 reads a second. DynamoDB keeps up to five minutes of unused capacity as a burst allowance, so occasional loads still succeed; several long histories loaded at once could be refused with a 503. The check-in screen makes this three times worse by loading the whole history once per photo just to read the baseline's arm angle. Both are in the [backlog](../BACKLOG.md).
+
+## 3. Failure modes
+
+| Failure | What the user sees | What handles it |
+|---|---|---|
+| Slow first request after a quiet spell | A wait of up to about 2 s | Inside the 3 s target |
+| Table over its provisioned rate | "LiftLens is busy right now. Try again in a moment." (503) | Throttled, never billed ([ADR-006](adr/006-protected-data-stack.md)); retry |
+| More than two API requests at once | "Something went wrong. Try again." (429) | Retry |
+| A bug in the API | "Something went wrong. Try again." (500, details only in the logs) | Logs kept 7 days; alarms come next |
+| Sign-in expired | Sent to the sign-in page | ID tokens last an hour and refresh automatically for 30 days |
+| Cognito unavailable | Can't sign in or save | Managed service; wait |
+| Region outage (ap-south-1) | The app is down | Single region by choice; a day down is acceptable |
+| Kill switch fires (spend over $1) | The API refuses every request | Intended. Deploys are locked too; I restore by hand after finding the cause ([infra/README.md](../infra/README.md)) |
+| Measuring models fail to load | "The measuring models couldn't load or run on this device…" | Retry on a better connection |
+| A photo can't be trusted | A retake with a message saying how to fix it | [ADR-008](adr/008-capture-checks-and-pose-matching.md) |
+| App and API on different versions | The save is rejected with a 400 that names the problem | The API accepts only the current method and body; deploy the API before the app |
+| `terraform destroy` on the app | Nothing: accounts and history survive | Separate data stack with deletion protection ([ADR-006](adr/006-protected-data-stack.md)) |
+
+## 4. Threat model
+
+**What's worth protecting:** user accounts (emails and passwords, held by Cognito), the check-in numbers, the AWS bill and account, and the public repo. Photos aren't on the list because they are never stored anywhere but the user's device.
+
+**Where trust stops:** the browser runs on the user's device, so every request is treated as possibly edited ([architecture.md, section 7](architecture.md#7-trust-boundaries)).
+
+| Threat | What stops it | Status |
+|---|---|---|
+| Reading or writing someone else's history by editing a request | The user ID comes only from a verified token: RS256 signature, issuer, audience, expiry and token type are all checked. Tests cover forged signatures, edited IDs and expired tokens | Handled |
+| Impossible or oversized values | Exact fields, value ranges, exactly three photos, a plausible ratio for each, a 2 KB cap; the server computes every ratio itself | Handled |
+| Photo leak | Photos never leave the device | Handled by design |
+| Flooding the public API to run up the bill | Reserved concurrency of 2 and the $1 kill switch. Concurrency limits parallel requests, not their rate, and rejected requests take 1 to 2 ms, so a flood could reach roughly $15 to $20 a day; AWS Budgets updates only a few times a day | Accepted until M4 (section 5) |
+| Guessing which emails have accounts | Cognito returns the same error whether or not an account exists | Handled |
+| Weak passwords | At least 12 characters with upper case, lower case and numbers | Partly: no MFA |
+| Password sent with the plain sign-in flow | The app uses SRP, so the password never leaves the browser; the plain flow is still enabled on the app client for command-line smoke tests | Open, in the backlog |
+| Token theft from the browser | Tokens live in the browser's storage. There are no third-party scripts and React escapes what it renders. A Content Security Policy header from CloudFront would add a layer (backlog) | Partly |
+| Stolen AWS access | Sign-in through IAM Identity Center with short-lived sessions and no access keys; the root user has MFA and no keys; the budget action can lock the deploy role | Partly: the sign-in permission set is broad (section 5) |
+| Tampered CI or dependencies | Actions pinned to exact commits, a read-only workflow with no AWS credentials, required checks on `main`, installs from the lockfile | Handled for CI; dependency updates are reviewed by hand |
+| Secrets or photos in the public repo | Terraform state, variable files, `.env` files, photos and model files are ignored by Git; a local hook blocks photo files; workflows print nothing account-specific | Handled |
+| Deleting user data | Data stack separate from the app, deletion protection on the table and the user pool | Handled, but there are no backups (section 5) |
+
+## 5. Accepted risks
+
+| Risk | Impact | Why it's accepted | Revisit |
+|---|---|---|---|
+| No backups | A bug, a bad edit or a regional loss could wipe history that can't be retaken | Backups aren't always-free; the data is numbers only and the users are a few friends | If anyone comes to depend on their history |
+| Request flood before M4 | Several dollars, possibly more, before the kill switch fires | Nobody targets an app with under 10 users, and the fix is planned | M4: the API accepts only requests through CloudFront, checked against the free-tier rules first |
+| Single region | A regional outage takes the app down | A day down is acceptable | If availability needs change |
+| Terraform state on one laptop | Losing the laptop means importing every resource back into Terraform | S3 has no permanent free tier on this account; remote state is planned with CI | M5 |
+| Broad sign-in permissions | A stolen session could change anything in the account | Sessions are short-lived and there are no long-lived keys; narrowing it is planned | M5 ([backlog](../BACKLOG.md)) |

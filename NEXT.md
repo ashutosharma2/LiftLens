@@ -1,17 +1,18 @@
 # Next session: one task
 
-**System-design doc and free CloudWatch alarms**
-Check-ins average three photos and the band is ±6.2%, calibrated through the app (ADR-009). The first three-photo check-in (2026-12-11) is the baseline.
+**Free CloudWatch alarms on API errors and throttling**
+The system-design doc is written (docs/system-design.md). Its failure-modes table says a bug or throttling is only visible in the logs today, so the alarms come next.
 
-1. If the ±6.2% API isn't live yet: `backend/api/build.sh`, plan the app stack, apply only after I've read the plan and said yes.
-2. System-design doc: non-functional requirements (I decide them), a capacity check against the free-tier limits, failure modes, the threat model and the risks I accept.
-3. Free CloudWatch alarms on API errors and throttling, within the always-free alarm allowance (state its limit before adding any).
+1. Decide what should alert, and how (email through the existing SNS topic, or a new one).
+2. Before adding anything, state the always-free alarm allowance, whether it's permanent, and what happens past it.
+3. Add the alarms in Terraform, plan, apply only after I've read the plan and said yes.
+4. Test each alarm with a forced error.
 
 Still open:
 - BACKLOG: side-on photos, flexed poses, body touching the frame edges, back photos as a feature.
 - M4 next (which also makes the app usable on a phone). Design plan and apply in CI together with M4 (BACKLOG).
 
-Done when: the design doc is written and reviewed, and the alarms are deployed and tested with a forced error.
+Done when: the alarms are deployed, each one has fired once on a forced error, and the email arrived.
 
 ## End of every milestone
 - Update README.md (status table, key decisions) and docs/architecture.md (all diagrams; solid = built, dashed = planned).
