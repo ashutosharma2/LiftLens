@@ -1,9 +1,10 @@
 """Turn repeat shoulder-to-waist ratios into a noise threshold.
 
 Take repeat front photos of an unchanged body in one session (walk away,
-re-stand and re-prop the phone between each), then either measure them with
-dev/check_noise.py, or read each ratio from the local app to 3 decimals and run
-from the repo root:
+re-stand and re-prop the phone between each). The calibration page
+(localhost:5173/calibrate.html, under `npm run dev`) measures them with the
+app's own code and prints the same numbers. To work from readings instead,
+read each ratio from the local app to 3 decimals and run from the repo root:
 
     python3 dev/noise.py 1.783 1.771 1.790 ...
 

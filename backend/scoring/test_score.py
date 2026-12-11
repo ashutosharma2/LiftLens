@@ -18,17 +18,17 @@ class TestRatioResult:
 class TestProgressResult:
     # Riya's example from docs/scoring.md.
     def test_rise_beyond_noise_is_an_increase(self):
-        result = progress_result(current=1.80, baseline=1.70)
-        assert result.value == pytest.approx(5.88235, rel=1e-4)
+        result = progress_result(current=1.82, baseline=1.70)
+        assert result.value == pytest.approx(7.05882, rel=1e-4)
         assert result.status == "increased"
         assert result.explanation == (
-            "Your shoulder-to-waist ratio rose 5.9% since your first check-in (1.70 → 1.80)."
+            "Your shoulder-to-waist ratio rose 7.1% since your first check-in (1.70 → 1.82)."
         )
 
     def test_fall_beyond_noise_is_a_decrease(self):
-        result = progress_result(current=1.60, baseline=1.70)
+        result = progress_result(current=1.58, baseline=1.70)
         assert result.status == "decreased"
-        assert "fell 5.9%" in result.explanation
+        assert "fell 7.1%" in result.explanation
 
     def test_small_change_is_noise(self):
         result = progress_result(current=1.71, baseline=1.70)
