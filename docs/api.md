@@ -99,26 +99,26 @@ Error responses name the field and its photo: `{"error": "photos[1].waistEdgePx 
 {
   "measurement": {
     "timestamp": "2026-10-10T09:30:00Z",
-    "shoulderToWaist": 1.803,
+    "shoulderToWaist": 1.823,
     "shoulderCheck": "ok",
     "methodVersion": "2026-10-posemask-v2",
     "isBaseline": false
   },
   "score": {
     "name": "shoulder_to_waist_change_percent",
-    "value": 6.06,
+    "value": 7.24,
     "status": "increased",
     "formula": "(current - baseline) / baseline × 100",
-    "inputs": {"current": 1.803, "baseline": 1.7, "noise_threshold": 0.051},
-    "explanation": "Your shoulder-to-waist ratio rose 6.1% since your first check-in (1.70 → 1.80)."
+    "inputs": {"current": 1.823, "baseline": 1.7, "noise_threshold": 0.062},
+    "explanation": "Your shoulder-to-waist ratio rose 7.2% since your first check-in (1.70 → 1.82)."
   },
   "sinceLast": {
     "name": "shoulder_to_waist_change_since_previous_percent",
-    "value": 5.44,
+    "value": 6.61,
     "status": "increased",
     "formula": "(current - previous) / previous × 100",
-    "inputs": {"current": 1.803, "previous": 1.71, "noise_threshold": 0.051},
-    "explanation": "Your shoulder-to-waist ratio rose 5.4% since your previous check-in (1.71 → 1.80)."
+    "inputs": {"current": 1.823, "previous": 1.71, "noise_threshold": 0.062},
+    "explanation": "Your shoulder-to-waist ratio rose 6.6% since your previous check-in (1.71 → 1.82)."
   }
 }
 ```
@@ -136,7 +136,7 @@ Returns all of the signed-in user's measurements, oldest first, each with its sc
   "currentMethodVersion": "2026-10-posemask-v2",
   "baselineTimestamp": "2026-09-01T08:00:00Z",
   "baselineArmAngleDeg": 20.5,
-  "noiseThreshold": 0.051,
+  "noiseThreshold": 0.062,
   "measurements": [
     {
       "timestamp": "2026-09-01T08:00:00Z",
@@ -160,7 +160,7 @@ Returns all of the signed-in user's measurements, oldest first, each with its sc
 }
 ```
 
-`currentMethodVersion` is the method of the most recent item (`null` with no items); the app's trend shows only items of this method. `baselineTimestamp` is that method's baseline, `null` until it has an `ok` measurement. `isBaseline` is true for every method's baseline. `baselineArmAngleDeg` is that baseline's mean arm angle (`null` without one, or for methods before arm angles were stored); the app retakes photos whose arms are more than 2.8° off it. `noiseThreshold` is the server's noise band (0.051 = ±5.1%), so the app's chart always matches the score.
+`currentMethodVersion` is the method of the most recent item (`null` with no items); the app's trend shows only items of this method. `baselineTimestamp` is that method's baseline, `null` until it has an `ok` measurement. `isBaseline` is true for every method's baseline. `baselineArmAngleDeg` is that baseline's mean arm angle (`null` without one, or for methods before arm angles were stored); the app retakes photos whose arms are more than 2.8° off it. `noiseThreshold` is the server's noise band (0.062 = ±6.2%), so the app's chart always matches the score.
 
 `sinceLast` is the change since the previous `ok` measurement of the same method (flagged ones are skipped), scored with the same rule as the main score. It's `null` for flagged items and for the first `ok` item of each method. The app only displays it and never computes it.
 
