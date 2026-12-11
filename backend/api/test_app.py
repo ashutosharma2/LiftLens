@@ -60,11 +60,11 @@ def test_second_post_reports_progress(deps, clock, make_token):
     call(deps, method="POST", token=make_token(), body=body_json(shoulderEdgePx=1000, waistEdgePx=588))  # 1.70
     clock.advance(days=7)
     status, body = call(
-        deps, method="POST", token=fresh(make_token, clock), body=body_json(shoulderEdgePx=1068, waistEdgePx=600)
-    )  # 1.78
+        deps, method="POST", token=fresh(make_token, clock), body=body_json(shoulderEdgePx=1092, waistEdgePx=600)
+    )  # 1.82
     assert status == 201
     assert body["score"]["status"] == "increased"
-    assert "rose 4.7%" in body["score"]["explanation"]
+    assert "rose 7.0%" in body["score"]["explanation"]
     assert body["sinceLast"]["status"] == "increased"
     assert "since your previous check-in" in body["sinceLast"]["explanation"]
 

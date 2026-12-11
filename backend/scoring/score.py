@@ -1,12 +1,12 @@
 """Explainable scoring for LiftLens.
 
 V1 scores one number, the shoulder-to-waist ratio (edge to edge, see
-docs/adr/004-scale-free-measurements.md), against the user's own first photo:
+docs/adr/004-scale-free-measurements.md), against the user's own first check-in:
 
-- ratio_result: the ratio itself, shown from the first photo on.
-- progress_result: percent change since the first photo, from the second photo on.
+- ratio_result: the ratio itself, shown from the first check-in on.
+- progress_result: percent change since the first check-in, from the second check-in on.
 - since_previous_result: percent change since the previous ok check-in.
-- flagged_result: a photo that failed the shoulder plausibility check; shown, not scored.
+- flagged_result: a check-in with a photo that failed the shoulder plausibility check; shown, not scored.
 
 Every result carries its formula, its named inputs and a one-sentence
 explanation, so any number shown to a user can be recomputed by hand.
@@ -17,9 +17,10 @@ from dataclasses import dataclass, field
 from math import isfinite
 
 # Changes smaller than this (as a fraction) are treated as measurement noise.
-# Calibrated on 2026-10-15 from 10 repeat photos with method 2026-10-posemask-v1:
-# 2 x the SD of the gap between two photos, rounded up (docs/scoring.md, dev/noise.py).
-NOISE_THRESHOLD = 0.024
+# Calibrated on 2026-12-11 from 12 repeat photos with method 2026-10-posemask-v2,
+# for check-ins that average 3 photos: 2 x the SD of the gap between two
+# check-ins, rounded up (ADR-009, docs/scoring.md, dev/check_noise.py).
+NOISE_THRESHOLD = 0.051
 
 # Shoulder-to-waist ratios outside this range are rejected as implausible.
 MIN_RATIO = 0.8
@@ -66,10 +67,10 @@ def flagged_result(shoulder_to_waist: float, shoulder_check: str) -> ScoreResult
         formula="not scored: shoulder outline failed the plausibility check",
         inputs={"shoulder_to_waist": ratio},
         explanation=(
-            "This photo was flagged (your arms may be in the shoulder outline), "
+            "This check-in was flagged (your arms may be in the shoulder outline), "
             "so it isn't used for progress."
             if shoulder_check == "too_wide"
-            else "This photo was flagged (the shoulder outline looks too narrow), "
+            else "This check-in was flagged (the shoulder outline looks too narrow), "
             "so it isn't used for progress."
         ),
     )
@@ -89,7 +90,8 @@ def _change_result(current: float, reference: float, reference_label: str, since
     percent = change * 100
     numbers = f"({reference:.2f} → {current:.2f})"
 
-    if abs(change) < NOISE_THRESHOLD:
+    # round() first so float fuzz (1.051 - 1.0 = 0.05099999...) doesn't turn a change of exactly the threshold into noise
+    if round(abs(change), 9) < NOISE_THRESHOLD:
         status = "no_clear_change"
         explanation = (
             f"Your shoulder-to-waist ratio changed {percent:+.1f}% since {since} {numbers}, "
@@ -113,8 +115,8 @@ def _change_result(current: float, reference: float, reference_label: str, since
 
 
 def progress_result(current: float, baseline: float) -> ScoreResult:
-    """Change since the user's first ok photo (the baseline)."""
-    return _change_result(current, baseline, "baseline", "your first photo", "shoulder_to_waist_change_percent")
+    """Change since the user's first ok check-in (the baseline)."""
+    return _change_result(current, baseline, "baseline", "your first check-in", "shoulder_to_waist_change_percent")
 
 
 def since_previous_result(current: float, previous: float) -> ScoreResult:

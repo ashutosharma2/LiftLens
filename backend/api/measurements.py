@@ -1,9 +1,10 @@
 """Building stored measurements and scoring a user's history. Pure functions."""
 
 from dataclasses import asdict, dataclass
+from statistics import fmean
 
 from score import ScoreResult, flagged_result, progress_result, ratio_result, since_previous_result
-from validation import Ingredients
+from validation import CheckIn
 
 # Same plausible range as SHOULDER_EDGE_TO_JOINT_MIN/MAX in frontend/src/measure/maths.ts.
 SHOULDER_EDGE_TO_JOINT_MIN = 1.1
@@ -19,20 +20,33 @@ def shoulder_check(edge_px: float, joint_px: float) -> str:
     return "ok"
 
 
-def build_card(user_id: str, timestamp: str, ing: Ingredients) -> dict:
-    """The item stored in DynamoDB. Ratio and check are computed here, never trusted from the client."""
+def build_card(user_id: str, timestamp: str, checkin: CheckIn) -> dict:
+    """The item stored in DynamoDB: one per check-in, holding every photo's ingredients.
+
+    The ratio is the mean of the photos' ratios and the arm angle the mean of their angles (ADR-009).
+    A check-in is flagged if any photo's shoulder outline is, so one odd photo can't move a score.
+    Ratios and checks are computed here, never trusted from the client.
+    """
+    photos = checkin.photos
+    checks = [shoulder_check(p.shoulder_edge_px, p.shoulder_joint_px) for p in photos]
     return {
         "userId": user_id,
         "timestamp": timestamp,
-        "shoulderToWaist": ing.shoulder_edge_px / ing.waist_edge_px,
-        "shoulderEdgePx": ing.shoulder_edge_px,
-        "waistEdgePx": ing.waist_edge_px,
-        "shoulderJointPx": ing.shoulder_joint_px,
-        "hipJointPx": ing.hip_joint_px,
-        "torsoLengthPx": ing.torso_length_px,
-        "armAngleDeg": ing.arm_angle_deg,
-        "shoulderCheck": shoulder_check(ing.shoulder_edge_px, ing.shoulder_joint_px),
-        "methodVersion": ing.method_version,
+        "shoulderToWaist": fmean(p.shoulder_edge_px / p.waist_edge_px for p in photos),
+        "armAngleDeg": fmean(p.arm_angle_deg for p in photos),
+        "shoulderCheck": next((check for check in checks if check != "ok"), "ok"),
+        "methodVersion": checkin.method_version,
+        "photos": [
+            {
+                "shoulderEdgePx": p.shoulder_edge_px,
+                "waistEdgePx": p.waist_edge_px,
+                "shoulderJointPx": p.shoulder_joint_px,
+                "hipJointPx": p.hip_joint_px,
+                "torsoLengthPx": p.torso_length_px,
+                "armAngleDeg": p.arm_angle_deg,
+            }
+            for p in photos
+        ],
     }
 
 
@@ -43,7 +57,7 @@ class ScoredHistory:
     current_method: str | None  # method of the most recent card
     baseline_timestamp: str | None  # baseline of the current method
     baseline_timestamps: frozenset[str]  # every method's baseline
-    baseline_arm_angle_deg: float | None  # pose of the current method's baseline (ADR-008); None before method v2
+    baseline_arm_angle_deg: float | None  # mean arm angle of the current method's baseline photos (ADR-008, ADR-009); None before method v2
     items: list[tuple[dict, ScoreResult]]  # oldest first
 
 
@@ -102,7 +116,7 @@ def since_previous(cards: list[dict]) -> dict[str, ScoreResult]:
 
 
 def public_card(card: dict, is_baseline: bool) -> dict:
-    """What the browser sees. Pixel ingredients are never returned."""
+    """What the browser sees. Pixel ingredients and the photos list are never returned."""
     return {
         "timestamp": card["timestamp"],
         "shoulderToWaist": card["shoulderToWaist"],

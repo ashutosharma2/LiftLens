@@ -12,6 +12,8 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 # The Lambda package puts score.py next to these modules; mirror that for tests.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scoring"))
 
+from validation import PHOTOS_PER_CHECKIN  # noqa: E402  (needs score.py on the path)
+
 ISSUER = "https://cognito-idp.ap-south-1.amazonaws.com/ap-south-1_TEST"
 CLIENT_ID = "test-client"
 KID = "test-key"
@@ -82,7 +84,8 @@ def clock():
     return FakeClock()
 
 
-def ingredients(**overrides):
+def photo(**overrides):
+    """One photo's ingredients; a None override leaves that field out."""
     body = {
         "shoulderEdgePx": 1029,
         "waistEdgePx": 577,
@@ -90,11 +93,21 @@ def ingredients(**overrides):
         "hipJointPx": 364,
         "torsoLengthPx": 905,
         "armAngleDeg": 20.5,
-        "methodVersion": "2026-10-posemask-v2",
     }
     body.update(overrides)
     return {k: v for k, v in body.items() if v is not None}
 
 
+def checkin(photos=None, **overrides):
+    """A valid POST body: three identical photos, with overrides applied to every photo
+    (methodVersion to the body). A None override leaves that field out."""
+    version = overrides.pop("methodVersion", "2026-10-posemask-v2")
+    body = {
+        "photos": photos if photos is not None else [photo(**overrides) for _ in range(PHOTOS_PER_CHECKIN)],
+        "methodVersion": version,
+    }
+    return {k: v for k, v in body.items() if v is not None}
+
+
 def body_json(**overrides) -> str:
-    return json.dumps(ingredients(**overrides))
+    return json.dumps(checkin(**overrides))
