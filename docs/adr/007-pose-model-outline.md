@@ -19,7 +19,7 @@ The outline comes from the pose model itself. The pose landmarker can return its
 
 Two details came out of the first real upload. Photos are shrunk to at most 2,048 px on their long side when captured: the pose model works at 256 px internally, the ratio didn't change (1.898 at full size and at 2,048), and MediaPipe ran out of memory on 24-megapixel phone photos. The model runs on the GPU, because on the CPU tasks-vision 1.1.0 aborts when it returns the mask.
 
-Scores never compare across methods. Each method version has its own baseline: the earliest `ok` check-in of that method. "Since your first photo" and "since last check-in" compare only check-ins of the same method. History shows the method of the most recent check-in; check-ins from earlier methods stay in the list, labelled and out of the trend. The API accepts new check-ins only with the current method, so an outdated app can't keep adding measurements made with the old ruler.
+Scores never compare across methods. Each method version has its own baseline: the earliest `ok` check-in of that method. "Since your first check-in" and "since last check-in" compare only check-ins of the same method. History shows the method of the most recent check-in; check-ins from earlier methods stay in the list, labelled and out of the trend. The API accepts new check-ins only with the current method, so an outdated app can't keep adding measurements made with the old ruler.
 
 Alternatives considered:
 

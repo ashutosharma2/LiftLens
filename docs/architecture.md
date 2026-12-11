@@ -104,7 +104,8 @@ flowchart TB
         Layout["AppLayout<br/>signed-in guard"]
         HistoryS["History"]
         CheckIn["CheckIn"]
-        MeasureS["MeasureStep<br/>scan, result, Save"]
+        MeasureS["MeasureStep<br/>scan, result, Use photo"]
+        SaveS["SaveStep<br/>3 photos, average, Save"]
     end
 
     subgraph Capture["capture/"]
@@ -116,6 +117,7 @@ flowchart TB
         Models["models.ts<br/>MediaPipe wrappers (browser only)"]
         Maths["maths.ts<br/>edges, ratio, checks (pure)"]
         Rules["checkin.ts<br/>retake / flag / measured (pure)"]
+        PhotoSet["photoSet.ts<br/>3 photos per check-in (pure)"]
     end
 
     subgraph HistoryM["history/"]
@@ -136,11 +138,13 @@ flowchart TB
     CheckIn --> Flow
     CheckIn --> Camera
     CheckIn --> MeasureS
+    CheckIn -- "after 3 photos" --> SaveS
     CheckIn -- "preload on open" --> Models
     MeasureS --> Models
     MeasureS -- "landmarks + mask rows" --> Rules
     Rules --> Maths
-    MeasureS -- "Save" --> Client
+    SaveS --> PhotoSet
+    SaveS -- "Save" --> Client
     Client --> Amplify
 ```
 
@@ -153,8 +157,8 @@ flowchart TB
     Event["Function URL event"] --> App["app.py<br/>route, errors → status codes"]
     App --> Auth["auth.py<br/>verify ID token (PyJWT)"]
     Auth --> Keys["JwksCache<br/>Cognito public keys, fetched once"]
-    App --> Val["validation.py<br/>2 KB cap, exact fields, ranges"]
-    App --> Meas["measurements.py<br/>ratio, shoulder check, history scoring"]
+    App --> Val["validation.py<br/>2 KB cap, 3 photos, exact fields, ranges"]
+    App --> Meas["measurements.py<br/>mean ratio, shoulder checks, history scoring"]
     Meas --> Score["score.py<br/>ratio, change, flagged results"]
     App --> Store["store.py<br/>DynamoDB, Decimal, 503 on throttling"]
     Store --> DB[("DynamoDB")]
@@ -286,7 +290,7 @@ sequenceDiagram
 
 ## 9. Check-in capture states
 
-`flow.ts` as a state machine, with the measuring steps inside `ready` (`MeasureStep`). The camera runs only in `opening`, `live` and `countdown`; leaving them, or the screen, turns it off. The models start loading as soon as the screen opens.
+`flow.ts` as a state machine, with the measuring steps inside `ready` (`MeasureStep`). The camera runs only in `opening`, `live` and `countdown`; leaving them, or the screen, turns it off. The models start loading as soon as the screen opens. A check-in goes round this loop three times, stepping out of frame between photos; only the accepted photos' numbers are kept, and the third opens `SaveStep` ([ADR-009](adr/009-average-three-photos.md)).
 
 ```mermaid
 stateDiagram-v2
@@ -313,12 +317,13 @@ stateDiagram-v2
         measuring --> result
     }
     ready --> setup: Retake
-    ready --> [*]: Save, then History
+    ready --> setup: Use photo 1 or 2 (step out of frame)
+    ready --> [*]: Use photo 3, then Save on SaveStep, then History
 ```
 
 ## 10. Measurement pipeline
 
-From photo to ratio, all on the device. Meaningless photos can only be retaken, each with a message saying how to fix it, and only the first failing check is shown ([ADR-008](adr/008-capture-checks-and-pose-matching.md)). A suspicious shoulder outline can be saved as flagged. Only the five pixel ingredients, the arm angle and the method version are sent.
+From photo to ratio, all on the device. Meaningless photos can only be retaken, each with a message saying how to fix it, and only the first failing check is shown ([ADR-008](adr/008-capture-checks-and-pose-matching.md)). A suspicious shoulder outline can be used flagged, which flags the whole check-in. Only each photo's five pixel ingredients and arm angle, and the method version, are sent, once all three photos are in.
 
 ```mermaid
 flowchart LR
@@ -339,12 +344,12 @@ flowchart LR
     Widths -- "hand at the<br/>shoulder line" --> Retake
     Widths -- "wrist or elbow at<br/>the waist edge" --> Retake
     Pose --> Angle["Upper-arm angle"]
-    Angle -- "> 2° from baseline's<br/>(5–35° if none)" --> Retake
+    Angle -- "> 2.8° from baseline's mean<br/>(5 to 35° if none)" --> Retake
     Widths --> Check{"edge ÷ joint<br/>1.1 – 1.8?"}
     Joints --> Check
     Angle --> Check
-    Check -- "yes" --> Send["Save: POST ingredients<br/>+ methodVersion"]
-    Check -- "no" --> Flag["Save flagged or retake"]
+    Check -- "yes" --> Send["Use photo; after 3, Save:<br/>POST 3 photos + methodVersion"]
+    Check -- "no" --> Flag["Use flagged or retake"]
     Flag --> Send
 ```
 
@@ -358,10 +363,10 @@ sequenceDiagram
     participant API as API Lambda
     participant DB as DynamoDB
 
-    App->>API: POST /api/measurements (ingredients + ID token)
+    App->>API: POST /api/measurements (3 photos' ingredients + ID token)
     API->>API: verify token → userId = sub
-    API->>API: validate body (exact fields, 1–10,000 px, ratio 0.8–3.0, ≤ 2 KB)
-    API->>API: ratio, shoulderCheck, server timestamp
+    API->>API: validate body (3 photos, exact fields, 1 to 10,000 px, each ratio 0.8 to 3.0, ≤ 2 KB)
+    API->>API: mean ratio, mean arm angle, shoulderCheck (flagged if any photo is), server timestamp
     API->>DB: PutItem
     alt over provisioned capacity
         DB-->>API: throttled
@@ -393,7 +398,7 @@ flowchart TB
 
 ## 13. Data model
 
-One DynamoDB item per measurement, keyed by the Cognito user's `sub` and the server's timestamp. Scores are never stored.
+One DynamoDB item per check-in, keyed by the Cognito user's `sub` and the server's timestamp. Scores are never stored. Items from method v1 hold one photo's pixel fields at the top level instead of `photos`.
 
 ```mermaid
 erDiagram
@@ -405,13 +410,9 @@ erDiagram
     MEASUREMENT {
         string userId PK "partition key = Cognito sub"
         string timestamp PK "sort key, server UTC"
-        number shoulderToWaist "computed by server"
-        number shoulderEdgePx "ingredient"
-        number waistEdgePx "ingredient"
-        number shoulderJointPx "ingredient"
-        number hipJointPx "ingredient"
-        number torsoLengthPx "ingredient"
-        number armAngleDeg "pose, from method v2"
+        number shoulderToWaist "mean of the photos, computed by server"
+        list photos "3 photos: five pixel ingredients + arm angle each"
+        number armAngleDeg "mean of the photos, pose reference"
         string shoulderCheck "ok, too_wide, too_narrow"
         string methodVersion "e.g. 2026-10-posemask-v2"
     }

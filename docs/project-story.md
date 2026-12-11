@@ -2,7 +2,7 @@
 
 Scenario, Obstacle, Action, Result, Troubleshooting. This is how LiftLens was planned and built, the decisions behind it, and what went wrong along the way. The detailed reasoning for each decision is in the [ADRs](adr/).
 
-**Status:** in progress. Cost guardrails (M0), the measurement engine (M1), the backend (M2) and the browser app (M3) are done, along with the noise calibration and the photo checks, and every pull request is now tested automatically (the start of M5). Next I'm confirming the waist height on a fresh set of photos, then hosting the app on CloudFront (M4).
+**Status:** in progress. Cost guardrails (M0), the measurement engine (M1), the backend (M2) and the browser app (M3) are done, along with the photo checks, and every pull request is now tested automatically (the start of M5). A fresh calibration showed one photo isn't steady enough, so each check-in now averages three. Next I'm deploying that change, then hosting the app on CloudFront (M4).
 
 ---
 
@@ -101,15 +101,22 @@ My first instinct was to run the pose model in a Lambda. When I weighed it prope
 - Set every threshold from real photos instead of a guess: a 40% "too far" idea would have rejected the calibration setup, so a distance simulation set it at 15%; the touching rule was checked on seven photos before it was written.
 - Found that arm angle moves the ratio more than the noise does, so each check-in stores its arm angle and has to match the baseline photo's.
 
-### 11. Tested every change automatically
+### 11. Tested a promising change on fresh photos, and changed course ([ADR-009](adr/009-average-three-photos.md))
+
+- Repeat photos had suggested moving the waist row from 65% to 55%, but that height was picked from six on the same photos. I wrote down the pass rule before taking a fresh set: 55% wins only if its spread is half of 65%'s or less. It scored 3.78% against 3.10%, so the waist stayed at 65%.
+- The fresh photos showed the real problem: one photo varies about 3.1%, so the ±2.4% band was too narrow. An honest band for single photos would be ±8.8%.
+- Tested MediaPipe's bigger pose models against a bar set beforehand. Neither reduced the spread, which showed the noise comes from how you stand, not from the model.
+- Each check-in now takes three photos, stepping out of frame between them, and the server averages them. Both thresholds come from the same session: ±5.1% for the noise band and ±2.8° for the pose.
+
+### 12. Tested every change automatically
 
 - Every pull request and every push to `main` runs the frontend tests, lint and build, the Python test suites and Terraform's format and validation checks on GitHub Actions.
 - Started with checks only, on purpose. The workflow has read-only access to the repo and no AWS credentials, so even a broken or tampered workflow can't change anything. Plan and apply in CI wait for M4, because the repo is public, Actions logs are public too, and a printed plan would show ARNs containing the account ID.
 - Pinned each third-party action to an exact commit instead of a version tag, which can be moved to different code, and skipped a release that was only five days old.
 
-### 12. Documented as I went
+### 13. Documented as I went
 
-Eight ADRs, an API contract, a scoring document, 15 architecture diagrams that mark what's built and what's planned, and a README.
+Nine ADRs, an API contract, a scoring document, 15 architecture diagrams that mark what's built and what's planned, and a README.
 
 ## R: Results
 
@@ -119,10 +126,11 @@ Eight ADRs, an API contract, a scoring document, 15 architecture diagrams that m
   - The TypeScript engine matches the Python reference within 1% on real photos.
   - A new outline method turned impossible readings in a cluttered room (0.64 to 1.08) into plausible ones (1.61 to 1.90), and each method keeps its own baseline so a method change never shows up as fake progress.
   - Every score shows its formula, its inputs and a one-sentence explanation.
-- **Tested:** 89 TypeScript tests and 112 Python tests, run automatically on every pull request (the two photo parity tests skip there, since photos are never committed). The security tests include forged signatures, an edited user ID and expired tokens, and every validation rule in the API contract has a test.
+  - The noise band comes from fresh repeat photos, and a change that looked better on old photos (a lower waist row) was rejected when it failed on new ones.
+- **Tested:** 93 TypeScript tests and 128 Python tests, run automatically on every pull request (the two photo parity tests skip there, since photos are never committed). The security tests include forged signatures, an edited user ID and expired tokens, and every validation rule in the API contract has a test.
 - **Live backend:** a stranger can sign up with a verified email, save a measurement and read their history. The stored item holds exactly the ten designed fields: no photo, no email, no score. After the first (cold) request of about 1.5 to 2 seconds, requests take 1 to 19 ms.
 - **The whole chain works in a real browser:** the same photo measured 1.785 in the Python reference and 1.78 in the browser. A second check-in from the same session was correctly reported as "no clear change", and the camera light goes off as soon as the photo is taken.
-- **Decisions on record:** eight ADRs, each with the alternatives I rejected and why.
+- **Decisions on record:** nine ADRs, each with the alternatives I rejected and why.
 
 ## T: Troubleshooting
 
@@ -239,6 +247,12 @@ Each entry gives the problem, its root cause, the fix, and what I took away from
 - *Fix:* a small `format_percent` helper shows one decimal only when needed, and the tests read the constant instead of a hard-coded 2%.
 - *Lesson:* before changing a number, find everywhere it's used, including how it's formatted.
 
+**A change of exactly the threshold was treated as noise.**
+- *Problem:* after the noise threshold moved to 0.051, the test "exactly the threshold counts as a change" failed.
+- *Cause:* in floating point, `1.051 - 1.0` is 0.05099999…, just under the threshold. The old 0.024 had only passed by luck.
+- *Fix:* the comparison rounds the change before comparing, and the test now checks a fall of exactly the threshold too.
+- *Lesson:* a boundary test that passes may only be passing for one value; test the boundary from both sides.
+
 ### Design problems found by testing
 
 **The headline ratio compared two different things.**
@@ -281,3 +295,21 @@ Each entry gives the problem, its root cause, the fix, and what I took away from
 - *Cause:* MediaPipe's visibility score means "in frame and not covered", not "facing the camera": the back photo scored 0.98.
 - *Fix:* the left/right order of the shoulders, which the model labels from the body's appearance, separated the back photo from all the front and mirror photos.
 - *Lesson:* check what a model's number actually means before building on it.
+
+**A winner picked from one set of photos lost on the next.**
+- *Problem:* on 11 repeat photos, moving the waist row to 55% cut the spread from 3.58% to 1.13%.
+- *Cause:* 55% was the best of six heights tried on those same photos, so part of its win was luck in that set.
+- *Fix:* wrote the pass rule down before a fresh session. On 17 new photos 55% scored 3.78% against 65%'s 3.10%, and the waist stayed at 65% ([ADR-009](adr/009-average-three-photos.md)).
+- *Lesson:* never trust a winner picked from the same data; test it on data it hasn't seen.
+
+**The first "fresh" photos were bursts.**
+- *Problem:* 27 photos arrived for the fresh session, several taken in the same second, with the hips on the bottom edge of the frame.
+- *Cause:* the phone's timer fires a quick burst, so there was no re-standing between shots, and the framing stopped at the shorts.
+- *Fix:* checked the capture times before measuring anything, kept the bursts as a measure of the model's own wobble (0.8 to 1.5%), and retook 17 separate photos with the whole body in frame. Hips at the edge measurably added noise: 1.21% without those three photos, 2.20% with them.
+- *Lesson:* check how test data was collected before measuring with it.
+
+**The calibrated noise band was too narrow.**
+- *Problem:* the ±2.4% band came from one session in October, but the next two sessions both measured about 3.1% per photo.
+- *Cause:* the October session (0.83%) was unusually steady. Distance from the camera, standing off-centre and arm angle all move one photo's ratio, and bigger pose models didn't change that.
+- *Fix:* each check-in averages three photos taken after stepping out of frame, which brings the band to ±5.1% instead of the ±8.8% one photo would need.
+- *Lesson:* one calibration session is one sample; repeat it before relying on it.

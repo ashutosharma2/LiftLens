@@ -1,21 +1,18 @@
 # Next session: one task
 
-**Validate the 55% waist row on a fresh session, then set the method and both thresholds**
-Eleven repeat photos (2026-10-17) showed the waist row at 65% sits on the shorts' waistband and drives most of the wobble; at 55% the ratio's SD fell from 3.58% to 1.13%. That height was picked from six on the same photos, so it has to be confirmed on photos it has never seen.
+**Deploy the three-photo API, then take the first three-photo check-in**
+Check-ins now average three photos (ADR-009). The waist stays at 65%: 55% failed on fresh photos. The noise band is ±5.1% and the pose tolerance ±2.8°, both from the 2026-12-11 session. Method `2026-10-posemask-v2` has never been deployed, so the deployed API still accepts only the old single-photo body.
 
-Work on a branch, `waist-55-validation` (one branch and PR per task from now on; merge with a merge commit, never squash).
-
-1. Another day: take 10 relaxed-pose front photos in one session (same spot, light and clothes; phone propped with the timer; step away and come back between photos). Copy the originals into `dev/fixtures/calib-<date>/`.
-2. Run `dev/.venv/bin/python dev/compare_waist_rows.py dev/fixtures/calib-<date>`.
-3. If 55% is still clearly steadier than 65%: move the waist to 55% in the app (`WAIST_FRACTION` in frontend/src/measure/maths.ts) and the Python reference, still as method `2026-10-posemask-v2` (never deployed), then set NOISE_THRESHOLD and POSE_TOLERANCE_DEG from the same session (2 × the gap SD, rounded up). If not, keep 65% and widen the noise band.
-4. Open the PR (SOART description); Ashu merges it. If 55% loses, close the PR and delete the branch.
-5. Deploy the API once from main (plan shown first); the first saved check-in becomes the new baseline and pose reference.
+1. `aws sso login --profile liftlens`, then `backend/api/build.sh`.
+2. Plan the app stack (`AWS_PROFILE=liftlens-deploy terraform -chdir=infra/app plan -out=app.tfplan`); expect one in-place Lambda update and nothing else. Apply only after I've read the plan and said yes.
+3. Smoke test: an unauthenticated GET returns 401.
+4. Run the app locally and save one three-photo check-in, stepping out of frame between photos. It becomes the new baseline and pose reference.
 
 Still open:
 - BACKLOG: side-on photos, flexed poses, body touching the frame edges, back photos as a feature.
 - System-design doc + free CloudWatch alarms, then M4 (which also makes the app usable on a phone). Design plan and apply in CI together with M4 (BACKLOG).
 
-Done when: the waist height is chosen from fresh evidence, both thresholds come from the same session, and the API is deployed.
+Done when: the API is deployed, a three-photo check-in is saved, and History shows it as the new baseline with the ±5.1% band.
 
 ## End of every milestone
 - Update README.md (status table, key decisions) and docs/architecture.md (all diagrams; solid = built, dashed = planned).
