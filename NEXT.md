@@ -1,11 +1,13 @@
 # Next session: one task
 
-**M4: host the app on S3 and CloudFront**
-The API, the alarms and the system-design doc are done. Hosting the app on CloudFront gives it an HTTPS address, which is what lets the camera and sign-in work on a phone.
+**Finish M4 once AWS verifies the account for CloudFront**
+The M4 code is merged (ADR-010) and mostly applied, but AWS refused to create the CloudFront distribution until the account is verified, which takes an Account and billing case with AWS Support. Until then the API is deliberately closed: it only answers CloudFront's signed requests, and CloudFront doesn't exist yet, so the app can't save or load history.
 
-1. Design it first, with the free-tier limit, permanence and overage stated for every new resource (S3, CloudFront, any certificate or DNS).
-2. Decide how the API is reached through CloudFront, so it can stop accepting direct requests (system-design.md, section 5).
-3. Design plan and apply in CI alongside it (BACKLOG: how much of a plan to print, and the state bucket's cost).
+1. When AWS confirms: `aws sso login --profile liftlens`, `backend/api/build.sh`, plan the app stack. Expect only the distribution, the bucket policy and the two CloudFront permissions on the API. Apply only after I've read the plan and said yes.
+2. `AWS_PROFILE=liftlens-deploy frontend/scripts/write-env.sh`, then `AWS_PROFILE=liftlens-deploy frontend/scripts/deploy.sh`.
+3. Test: the site loads, refreshing /history works, the API's own address answers 403, `/api/measurements` through CloudFront answers 401, and the .wasm files are served as `application/wasm`.
+4. Subscribe the distribution to the flat-rate Free plan in the CloudFront console.
+5. A check-in on my phone, then the diagrams, README status and project story.
 
 Still open:
 - BACKLOG: side-on photos, flexed poses, body touching the frame edges, back photos as a feature.
