@@ -8,6 +8,8 @@
 - **Result:** the whole system can be followed from the photo to the stored number, from sign-up to a saved measurement, and from a $1 bill to a stopped app.
 - **Troubleshooting:** the diagrams are only useful while they're accurate, so they're updated at the end of every milestone, alongside the README.
 
+The requirements, capacity check, failure modes and threat model are in [system-design.md](system-design.md).
+
 **Contents**
 
 1. [System context](#1-system-context)

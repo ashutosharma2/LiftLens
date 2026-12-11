@@ -108,7 +108,7 @@ The kill switch finds app resources by tag (`Project=LiftLens`, `Stack=app`), so
 | `infra/app/` | Terraform: API Lambda and Function URL (deployed) |
 | `infra/modules/api/` | The API Lambda module used by `infra/app/` |
 | `dev/` | Python prototype, the reference-number export for the parity tests, and the calibration scripts (`noise.py`, `compare_waist_rows.py`). Thresholds are calibrated in the app itself, at `localhost:5173/calibrate.html` under `npm run dev` |
-| `docs/` | [Project story](docs/project-story.md), [ADRs](docs/adr/), [architecture diagrams](docs/architecture.md), [API contract](docs/api.md) and [scoring](docs/scoring.md). The other files there describe the original FastAPI design and are marked superseded |
+| `docs/` | [Project story](docs/project-story.md), [ADRs](docs/adr/), [system design](docs/system-design.md) (requirements, capacity, failure modes, threats), [architecture diagrams](docs/architecture.md), [API contract](docs/api.md) and [scoring](docs/scoring.md). The other files there describe the original FastAPI design and are marked superseded |
 | `.github/` | The checks workflow and the pull request template |
 
 ## Running locally
