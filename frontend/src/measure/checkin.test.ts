@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { assess, FIRST_ARM_ANGLE_MAX, formatDegrees, outcomeMessage, POSE_TOLERANCE_DEG, toIngredients } from "./checkin";
-import { LANDMARK, METHOD_VERSION, type Landmark } from "./maths";
+import { LANDMARK, type Landmark } from "./maths";
 
 const P = 0; // person
 const B = 255; // background
@@ -56,7 +56,6 @@ describe("assess", () => {
       hipJointPx: expect.closeTo(20),
       torsoLengthPx: expect.closeTo(100),
       armAngleDeg: expect.closeTo(19.8, 1),
-      methodVersion: METHOD_VERSION,
     });
   });
 
@@ -139,17 +138,17 @@ describe("assess: catch-and-guide checks (ADR-008)", () => {
     const off = assess(body(), 100, 200, goodRows, P, 30);
     expect(off).toEqual({ kind: "pose", armAngleDeg: expect.closeTo(19.8, 1), baselineArmAngleDeg: 30 });
     expect(outcomeMessage(off)).toBe(
-      "Your arms are at 19.8°; in your baseline photo they were at 30°. Hold them a little further out and retake, so the photos compare.",
+      "Your arms are at 19.8°; in your baseline check-in they were at 30°. Hold them a little further out and retake, so the photos compare.",
     );
   });
 });
 
 describe("toIngredients", () => {
-  it("sends exactly the seven fields the API accepts", () => {
+  it("sends exactly the six fields the API accepts for one photo", () => {
     const outcome = assess(body(), 100, 200, goodRows, P);
     if (outcome.kind !== "measured") throw new Error("expected a measurement");
     expect(Object.keys(toIngredients(outcome.measurements)).sort()).toEqual(
-      ["armAngleDeg", "hipJointPx", "methodVersion", "shoulderEdgePx", "shoulderJointPx", "torsoLengthPx", "waistEdgePx"].sort(),
+      ["armAngleDeg", "hipJointPx", "shoulderEdgePx", "shoulderJointPx", "torsoLengthPx", "waistEdgePx"].sort(),
     );
   });
 });
@@ -167,7 +166,7 @@ describe("outcomeMessage", () => {
     const good = assess(body(), 100, 200, goodRows, P);
     expect(outcomeMessage(good)).toBeNull();
     const flagged = assess(body(), 100, 200, (y) => (y === 40 ? span(0, 99) : goodRows(y)), P);
-    expect(outcomeMessage(flagged)).toMatch(/save it flagged/);
+    expect(outcomeMessage(flagged)).toMatch(/use it flagged/);
   });
 });
 

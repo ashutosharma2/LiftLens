@@ -4,8 +4,8 @@
 
 - **Scenario:** the browser measures each photo locally and needs somewhere to save the numbers and get a score back.
 - **Obstacle:** the browser runs on a device the user controls, so any request can be edited, and the server can't trust the user ID, the time or a claimed ratio. Photos are also discarded, so anything not saved at check-in is lost.
-- **Action:** the user ID comes only from the verified Cognito token. The server stamps the time and works out the ratio and shoulder check itself. The body accepts exactly seven fields, each with strict limits. Raw per-photo values are stored and scores are recomputed on every read ([ADR-005](adr/005-store-ingredients-recompute-scores.md)).
-- **Result:** one user can never read or write another's history, impossible values never reach the database, and formula improvements apply to the whole history. 63 tests cover every rule below.
+- **Action:** the user ID comes only from the verified Cognito token. The server stamps the time and works out the ratios and shoulder checks itself. The body holds exactly three photos of six fields each, with strict limits, and the server averages them ([ADR-009](adr/009-average-three-photos.md)). Raw per-photo values are stored and scores are recomputed on every read ([ADR-005](adr/005-store-ingredients-recompute-scores.md)).
+- **Result:** one user can never read or write another's history, impossible values never reach the database, and formula improvements apply to the whole history. Tests cover every rule below.
 - **Troubleshooting:** unknown paths originally returned 405; they now return 404, with 405 kept for wrong methods. Tests that moved a fake clock forward got 401 because their tokens had expired. The API was right, so the tests now mint tokens from the fake clock.
 
 The rest of this document is the reference contract.
@@ -22,21 +22,30 @@ Every request needs `Authorization: Bearer <Cognito ID token>`. The Lambda verif
 
 ## Data model
 
-DynamoDB table `liftlens-measurements`, provisioned at 5 reads and 5 writes per second inside the free tier ([ADR-006](adr/006-protected-data-stack.md)). One item per measurement.
+DynamoDB table `liftlens-measurements`, provisioned at 5 reads and 5 writes per second inside the free tier ([ADR-006](adr/006-protected-data-stack.md)). One item per check-in.
 
 | Attribute | Type | Key | Meaning |
 |---|---|---|---|
 | `userId` | string | partition key | Cognito `sub` of the owner |
 | `timestamp` | string (ISO 8601, UTC) | sort key | When the server saved it |
-| `shoulderToWaist` | number | | `shoulderEdgePx ÷ waistEdgePx`, computed by the server |
-| `shoulderEdgePx` | number | | Outer shoulder width, edge to edge |
-| `waistEdgePx` | number | | Waist width, edge to edge |
-| `shoulderJointPx` | number | | Distance between the shoulder joint landmarks |
-| `hipJointPx` | number | | Distance between the hip joint landmarks |
-| `torsoLengthPx` | number | | Shoulder line to hip line |
-| `shoulderCheck` | string | | `ok`, `too_wide` or `too_narrow`, computed by the server |
-| `armAngleDeg` | number | | Upper arms' angle from straight down (0 to 90°): the pose, matched against the baseline's in the browser ([ADR-008](adr/008-capture-checks-and-pose-matching.md)) |
+| `shoulderToWaist` | number | | Mean of the photos' `shoulderEdgePx ÷ waistEdgePx`, computed by the server |
+| `shoulderCheck` | string | | `ok`, `too_wide` or `too_narrow`, computed by the server; not `ok` if any photo's isn't |
+| `armAngleDeg` | number | | Mean of the photos' arm angles: the pose later check-ins are matched against in the browser ([ADR-008](adr/008-capture-checks-and-pose-matching.md)) |
 | `methodVersion` | string | | Which measuring method (outline source plus maths) produced the numbers ([ADR-007](adr/007-pose-model-outline.md)) |
+| `photos` | list | | The check-in's three photos, each with the fields below |
+
+Each photo:
+
+| Field | Meaning |
+|---|---|
+| `shoulderEdgePx` | Outer shoulder width, edge to edge |
+| `waistEdgePx` | Waist width, edge to edge |
+| `shoulderJointPx` | Distance between the shoulder joint landmarks |
+| `hipJointPx` | Distance between the hip joint landmarks |
+| `torsoLengthPx` | Shoulder line to hip line |
+| `armAngleDeg` | Upper arms' angle from straight down (0 to 90°) |
+
+Items saved with method `2026-10-posemask-v1` hold one photo's five pixel fields at the top level instead of `photos`, and no arm angle. They stay readable.
 
 Not stored: the photo (it never leaves the device), the user's email (Cognito has it), and scores (recomputed on every read, see [ADR-005](adr/005-store-ingredients-recompute-scores.md)).
 
@@ -46,18 +55,17 @@ Pixel values are never shown to users, because they depend on camera distance ([
 
 ## `POST /api/measurements`
 
-Saves one measurement and returns it with its score.
+Saves one check-in of three photos and returns it with its score.
 
 **Request body.** Exactly these fields; unknown fields are rejected.
 
 ```json
 {
-  "shoulderEdgePx": 1029,
-  "waistEdgePx": 577,
-  "shoulderJointPx": 690,
-  "hipJointPx": 364,
-  "torsoLengthPx": 905,
-  "armAngleDeg": 20.5,
+  "photos": [
+    {"shoulderEdgePx": 1029, "waistEdgePx": 577, "shoulderJointPx": 690, "hipJointPx": 364, "torsoLengthPx": 905, "armAngleDeg": 10.2},
+    {"shoulderEdgePx": 1012, "waistEdgePx": 590, "shoulderJointPx": 684, "hipJointPx": 361, "torsoLengthPx": 898, "armAngleDeg": 9.6},
+    {"shoulderEdgePx": 1035, "waistEdgePx": 581, "shoulderJointPx": 693, "hipJointPx": 366, "torsoLengthPx": 910, "armAngleDeg": 10.9}
+  ],
   "methodVersion": "2026-10-posemask-v2"
 }
 ```
@@ -67,19 +75,20 @@ Saves one measurement and returns it with its score.
 | Rule | Error |
 |---|---|
 | Body larger than 2 KB | 413 |
-| Body isn't a JSON object, a field is missing, or an unknown field is present | 400 |
+| Body isn't a JSON object, a field is missing, or an unknown field is present, in the body or in a photo | 400 |
+| `photos` isn't a list of exactly 3, or a photo isn't an object | 400 |
 | Any pixel value isn't a finite number between 1 and 10,000 | 400 |
 | `armAngleDeg` isn't a finite number between 0 and 90 | 400 |
 | `methodVersion` isn't the current version (`2026-10-posemask-v2`); earlier methods stay readable but can't be added to | 400 |
-| `shoulderEdgePx ÷ waistEdgePx` is outside 0.8 to 3.0 | 400 |
+| A photo's `shoulderEdgePx ÷ waistEdgePx` is outside 0.8 to 3.0 | 400 |
 
-Error responses name the field: `{"error": "waistEdgePx must be between 1 and 10000"}`.
+Error responses name the field and its photo: `{"error": "photos[1].waistEdgePx must be between 1 and 10000"}`.
 
 **Server-side steps**
 
 1. Verify the token; take `userId` from `sub`.
 2. Validate the body.
-3. Compute `shoulderToWaist` and `shoulderCheck` (outer shoulder ÷ shoulder joints, plausible range 1.1 to 1.8).
+3. Compute each photo's ratio and shoulder check (outer shoulder ÷ shoulder joints, plausible range 1.1 to 1.8). `shoulderToWaist` is the mean of the ratios, `armAngleDeg` the mean of the angles, and `shoulderCheck` is `ok` only if every photo's is.
 4. Stamp `timestamp` with the server's current UTC time.
 5. Save the item.
 6. Read the user's items, find the baseline of this item's method, compute the score.
@@ -90,31 +99,31 @@ Error responses name the field: `{"error": "waistEdgePx must be between 1 and 10
 {
   "measurement": {
     "timestamp": "2026-10-10T09:30:00Z",
-    "shoulderToWaist": 1.783,
+    "shoulderToWaist": 1.803,
     "shoulderCheck": "ok",
     "methodVersion": "2026-10-posemask-v2",
     "isBaseline": false
   },
   "score": {
     "name": "shoulder_to_waist_change_percent",
-    "value": 4.88,
+    "value": 6.06,
     "status": "increased",
     "formula": "(current - baseline) / baseline × 100",
-    "inputs": {"current": 1.783, "baseline": 1.7, "noise_threshold": 0.024},
-    "explanation": "Your shoulder-to-waist ratio rose 4.9% since your first photo (1.70 → 1.78)."
+    "inputs": {"current": 1.803, "baseline": 1.7, "noise_threshold": 0.051},
+    "explanation": "Your shoulder-to-waist ratio rose 6.1% since your first check-in (1.70 → 1.80)."
   },
   "sinceLast": {
     "name": "shoulder_to_waist_change_since_previous_percent",
-    "value": 3.06,
+    "value": 5.44,
     "status": "increased",
     "formula": "(current - previous) / previous × 100",
-    "inputs": {"current": 1.783, "previous": 1.73, "noise_threshold": 0.024},
-    "explanation": "Your shoulder-to-waist ratio rose 3.1% since your previous check-in (1.73 → 1.78)."
+    "inputs": {"current": 1.803, "previous": 1.71, "noise_threshold": 0.051},
+    "explanation": "Your shoulder-to-waist ratio rose 5.4% since your previous check-in (1.71 → 1.80)."
   }
 }
 ```
 
-Pixel ingredients are stored but not returned.
+The photos' ingredients are stored but not returned.
 
 ## `GET /api/measurements`
 
@@ -127,7 +136,7 @@ Returns all of the signed-in user's measurements, oldest first, each with its sc
   "currentMethodVersion": "2026-10-posemask-v2",
   "baselineTimestamp": "2026-09-01T08:00:00Z",
   "baselineArmAngleDeg": 20.5,
-  "noiseThreshold": 0.024,
+  "noiseThreshold": 0.051,
   "measurements": [
     {
       "timestamp": "2026-09-01T08:00:00Z",
@@ -144,14 +153,14 @@ Returns all of the signed-in user's measurements, oldest first, each with its sc
       "shoulderCheck": "too_wide",
       "methodVersion": "2026-10-posemask-v2",
       "isBaseline": false,
-      "score": {"status": "flagged", "explanation": "This photo was flagged (your arms may be in the shoulder outline), so it isn't used for progress.", "...": "..."},
+      "score": {"status": "flagged", "explanation": "This check-in was flagged (your arms may be in the shoulder outline), so it isn't used for progress.", "...": "..."},
       "sinceLast": null
     }
   ]
 }
 ```
 
-`currentMethodVersion` is the method of the most recent item (`null` with no items); the app's trend shows only items of this method. `baselineTimestamp` is that method's baseline, `null` until it has an `ok` measurement. `isBaseline` is true for every method's baseline. `baselineArmAngleDeg` is that baseline's arm angle (`null` without one, or for methods before arm angles were stored); the app retakes photos whose arms are more than 2° off it. `noiseThreshold` is the server's noise band (0.024 = ±2.4%), so the app's chart always matches the score.
+`currentMethodVersion` is the method of the most recent item (`null` with no items); the app's trend shows only items of this method. `baselineTimestamp` is that method's baseline, `null` until it has an `ok` measurement. `isBaseline` is true for every method's baseline. `baselineArmAngleDeg` is that baseline's mean arm angle (`null` without one, or for methods before arm angles were stored); the app retakes photos whose arms are more than 2.8° off it. `noiseThreshold` is the server's noise band (0.051 = ±5.1%), so the app's chart always matches the score.
 
 `sinceLast` is the change since the previous `ok` measurement of the same method (flagged ones are skipped), scored with the same rule as the main score. It's `null` for flagged items and for the first `ok` item of each method. The app only displays it and never computes it.
 

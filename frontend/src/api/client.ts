@@ -32,14 +32,15 @@ export interface History {
   currentMethodVersion: string | null
   /** Baseline of the current method. */
   baselineTimestamp: string | null
-  /** Arm angle of the current method's baseline photo; new photos must match it (ADR-008). */
+  /** Mean arm angle of the current method's baseline photos; new photos must match it (ADR-008). */
   baselineArmAngleDeg: number | null
   /** The server's noise threshold as a fraction (0.02 = ±2%). */
   noiseThreshold: number
   measurements: HistoryItem[]
 }
 
-export interface Ingredients {
+/** One photo's numbers. The browser measures; the server computes ratios and checks from these. */
+export interface PhotoIngredients {
   shoulderEdgePx: number
   waistEdgePx: number
   shoulderJointPx: number
@@ -47,6 +48,11 @@ export interface Ingredients {
   torsoLengthPx: number
   /** Upper arms' angle from straight down, in degrees: the pose, matched against the baseline (ADR-008). */
   armAngleDeg: number
+}
+
+/** A check-in: several photos, averaged by the server (ADR-009). */
+export interface CheckInBody {
+  photos: PhotoIngredients[]
   methodVersion: string
 }
 
@@ -102,11 +108,11 @@ export function getHistory(deps: ApiDeps): Promise<History> {
 
 export function saveMeasurement(
   deps: ApiDeps,
-  ingredients: Ingredients,
+  checkIn: CheckInBody,
 ): Promise<{ measurement: Measurement; score: Score; sinceLast: Score | null }> {
   return request(deps, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(ingredients),
+    body: JSON.stringify(checkIn),
   })
 }

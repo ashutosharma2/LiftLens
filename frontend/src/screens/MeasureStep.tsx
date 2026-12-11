@@ -1,11 +1,10 @@
-import { signOut } from 'aws-amplify/auth'
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router'
-import { getHistory, saveMeasurement, SignedOutError } from '../api/client'
+import { getHistory } from '../api/client'
 import { apiDeps } from '../auth/session'
 import { FULL_HEIGHT, PhotoView, Stage } from '../capture/Stage'
 import { assess, outcomeMessage, type Outcome } from '../measure/checkin'
 import { detectPerson, PERSON_VALUE, preloadModels } from '../measure/models'
+import { PHOTOS_PER_CHECKIN, type AcceptedPhoto } from '../measure/photoSet'
 import { Button, Notice } from '../ui/kit'
 
 type Step = 'loading' | 'pose' | 'measuring'
@@ -25,21 +24,29 @@ type State =
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)))
 
 /**
- * Measures the check-in photo on this device, shows the result over the photo,
- * and saves only when the person chooses to. Retake what's meaningless; a
- * flagged shoulder outline can still be saved, marked as flagged.
+ * Measures one of the check-in's photos on this device and shows the result
+ * over the photo. The person then uses it or retakes it; nothing is saved
+ * until the check-in has all its photos. Retake what's meaningless; a flagged
+ * shoulder outline can still be used, and the check-in is then saved flagged.
  */
-export function MeasureStep({ photo, onRetake }: { photo: HTMLCanvasElement; onRetake: () => void }) {
-  const navigate = useNavigate()
+export function MeasureStep({
+  photo,
+  photoNumber,
+  onRetake,
+  onUse,
+}: {
+  photo: HTMLCanvasElement
+  photoNumber: number
+  onRetake: () => void
+  onUse: (photo: AcceptedPhoto) => void
+}) {
   const [state, setState] = useState<State>({ kind: 'working', step: 'loading' })
-  const [saving, setSaving] = useState(false)
-  const [saveError, setSaveError] = useState('')
 
   useEffect(() => {
     let cancelled = false
     const show = (step: Step) => !cancelled && setState({ kind: 'working', step })
 
-    // The baseline photo's arm angle, for the pose check. If History can't be
+    // The baseline check-in's mean arm angle, for the pose check. If History can't be
     // read, fall back to the first-photo range rather than block measuring;
     // a signed-out user is sent to sign in when they save.
     const baselineArmAngle = getHistory(apiDeps)
@@ -74,22 +81,10 @@ export function MeasureStep({ photo, onRetake }: { photo: HTMLCanvasElement; onR
     }
   }, [photo])
 
-  async function onSave() {
+  function onUsePhoto() {
     if (state.kind !== 'done' || state.outcome.kind !== 'measured') return
-    setSaving(true)
-    setSaveError('')
-    try {
-      await saveMeasurement(apiDeps, state.outcome.ingredients)
-      navigate('/history', { replace: true })
-    } catch (err) {
-      if (err instanceof SignedOutError) {
-        await signOut()
-        navigate('/signin?expired=1&next=/check-in', { replace: true })
-        return
-      }
-      setSaveError(err instanceof Error ? err.message : 'Saving failed. Try again.')
-      setSaving(false)
-    }
+    const { ingredients, measurements, flagged } = state.outcome
+    onUse({ ingredients, ratio: measurements.shoulderToWaist, flagged })
   }
 
   const outcome = state.kind === 'done' ? state.outcome : null
@@ -119,22 +114,25 @@ export function MeasureStep({ photo, onRetake }: { photo: HTMLCanvasElement; onR
             </p>
           )}
           {!measured.flagged && (
-            <p className="mt-2 text-sm text-graphite-300">Save to add it to your history and see how it compares.</p>
+            <p className="mt-2 text-sm text-graphite-300">
+              {photoNumber < PHOTOS_PER_CHECKIN
+                ? `Photo ${photoNumber} of ${PHOTOS_PER_CHECKIN}. Use it, then step out of frame and come back for the next.`
+                : `Photo ${photoNumber} of ${PHOTOS_PER_CHECKIN}. Use it to see the check-in's average.`}
+            </p>
           )}
         </div>
       )}
 
       {message && <Notice tone={measured ? 'info' : 'error'}>{message}</Notice>}
-      {saveError && <Notice tone="error">{saveError}</Notice>}
 
       {state.kind !== 'working' && (
         <div className={`grid gap-3 ${measured ? 'grid-cols-2' : 'grid-cols-1'}`}>
-          <Button type="button" variant="ghost" onClick={onRetake} disabled={saving}>
+          <Button type="button" variant="ghost" onClick={onRetake}>
             Retake
           </Button>
           {measured && (
-            <Button type="button" onClick={onSave} disabled={saving}>
-              {saving ? 'Saving…' : measured.flagged ? 'Save flagged' : 'Save'}
+            <Button type="button" onClick={onUsePhoto}>
+              {measured.flagged ? 'Use flagged' : 'Use photo'}
             </Button>
           )}
         </div>

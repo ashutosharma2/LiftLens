@@ -12,15 +12,15 @@ function deps(response: Response | Error, token: string | null = 'id-token'): Ap
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
-const INGREDIENTS = {
+const PHOTO = {
   shoulderEdgePx: 1029,
   waistEdgePx: 577,
   shoulderJointPx: 690,
   hipJointPx: 364,
   torsoLengthPx: 905,
   armAngleDeg: 20,
-  methodVersion: '2026-10-posemask-v2',
 }
+const CHECK_IN = { photos: [PHOTO, PHOTO, PHOTO], methodVersion: '2026-10-posemask-v2' }
 
 describe('API client', () => {
   it('sends the ID token as a bearer token to the same-origin API path', async () => {
@@ -31,12 +31,12 @@ describe('API client', () => {
     expect((init.headers as Record<string, string>).Authorization).toBe('Bearer id-token')
   })
 
-  it('posts only the ingredients as JSON', async () => {
+  it('posts the check-in photos as JSON', async () => {
     const d = deps(json(201, { measurement: {}, score: {} }))
-    await saveMeasurement(d, INGREDIENTS)
+    await saveMeasurement(d, CHECK_IN)
     const [, init] = d.fetch.mock.calls[0] as [string, RequestInit]
     expect(init.method).toBe('POST')
-    expect(JSON.parse(init.body as string)).toEqual(INGREDIENTS)
+    expect(JSON.parse(init.body as string)).toEqual(CHECK_IN)
   })
 
   it('treats no token as signed out without calling the API', async () => {
@@ -56,9 +56,9 @@ describe('API client', () => {
   })
 
   it('passes through the API error message for 400', async () => {
-    const err = await saveMeasurement(deps(json(400, { error: 'waistEdgePx must be between 1 and 10000' })), INGREDIENTS).catch((e) => e)
+    const err = await saveMeasurement(deps(json(400, { error: 'photos[0].waistEdgePx must be between 1 and 10000' })), CHECK_IN).catch((e) => e)
     expect(err.status).toBe(400)
-    expect(err.message).toBe('waistEdgePx must be between 1 and 10000')
+    expect(err.message).toBe('photos[0].waistEdgePx must be between 1 and 10000')
   })
 
   it('explains network failures', async () => {

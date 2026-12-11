@@ -26,7 +26,7 @@ export function Sparkline({ items, className = '' }: { items: HistoryItem[]; cla
   const first = items[0]
   const latest = items[items.length - 1]
   const label =
-    `Trend over ${items.length} check-ins, flagged photos left out: from ${first.shoulderToWaist.toFixed(2)} on ${shortDate(first.timestamp)} ` +
+    `Trend over ${items.length} check-ins, flagged check-ins left out: from ${first.shoulderToWaist.toFixed(2)} on ${shortDate(first.timestamp)} ` +
     `to ${latest.shoulderToWaist.toFixed(2)} on ${shortDate(latest.timestamp)}`
 
   return (

@@ -1,11 +1,15 @@
 import pytest
 
 from measurements import build_card, public_card, score_history, shoulder_check, since_previous
-from validation import Ingredients
+from validation import CheckIn, PhotoIngredients
 
 
-def ing(shoulder=1029.0, waist=577.0, joint=690.0):
-    return Ingredients(shoulder, waist, joint, 364.0, 905.0, 20.5, "2026-10-posemask-v2")
+def photo(shoulder=1029.0, waist=577.0, joint=690.0, angle=20.5):
+    return PhotoIngredients(shoulder, waist, joint, 364.0, 905.0, angle)
+
+
+def ing(*photos):
+    return CheckIn(photos or (photo(), photo(), photo()), "2026-10-posemask-v2")
 
 
 def card(ts, ratio, check="ok", method="v1"):
@@ -19,6 +23,28 @@ def test_server_computes_ratio_and_check():
     assert c["userId"] == "user-1"
 
 
+def test_check_in_ratio_is_the_mean_of_its_photos_ratios():
+    c = build_card("user-1", "t1", ing(photo(waist=600), photo(waist=577), photo(waist=560)))
+    assert c["shoulderToWaist"] == pytest.approx((1029 / 600 + 1029 / 577 + 1029 / 560) / 3)
+
+
+def test_check_in_arm_angle_is_the_mean_of_its_photos():
+    c = build_card("user-1", "t1", ing(photo(angle=9.0), photo(angle=10.0), photo(angle=11.5)))
+    assert c["armAngleDeg"] == pytest.approx(10.1666, abs=1e-3)
+
+
+def test_every_photos_ingredients_are_stored():
+    c = build_card("user-1", "t1", ing(photo(waist=600), photo(waist=577), photo(waist=560)))
+    assert [p["waistEdgePx"] for p in c["photos"]] == [600, 577, 560]
+    assert set(c["photos"][0]) == {"shoulderEdgePx", "waistEdgePx", "shoulderJointPx", "hipJointPx", "torsoLengthPx", "armAngleDeg"}
+
+
+@pytest.mark.parametrize("joint,expected", [(500, "too_wide"), (1000, "too_narrow")])
+def test_one_flagged_photo_flags_the_whole_check_in(joint, expected):
+    c = build_card("user-1", "t1", ing(photo(), photo(joint=joint), photo()))
+    assert c["shoulderCheck"] == expected
+
+
 @pytest.mark.parametrize("edge,joint,expected", [(1029, 690, "ok"), (1400, 690, "too_wide"), (700, 690, "too_narrow")])
 def test_shoulder_check(edge, joint, expected):
     assert shoulder_check(edge, joint) == expected
@@ -30,7 +56,7 @@ def test_empty_history_has_no_baseline():
 
 
 def test_first_ok_card_is_the_baseline_and_later_cards_are_scored_against_it():
-    history = score_history([card("2026-09-08", 1.78), card("2026-09-01", 1.70)])
+    history = score_history([card("2026-09-08", 1.82), card("2026-09-01", 1.70)])
     assert history.baseline_timestamp == "2026-09-01"
     statuses = [(c["timestamp"], r.status) for c, r in history.items]
     assert statuses == [("2026-09-01", "baseline"), ("2026-09-08", "increased")]
@@ -73,6 +99,7 @@ def test_public_card_never_includes_pixels():
     full = build_card("user-1", "t1", ing())
     shown = public_card(full, is_baseline=True)
     assert not any(key.endswith("Px") for key in shown)
+    assert "photos" not in shown
     assert "userId" not in shown
     assert shown["isBaseline"] is True
 

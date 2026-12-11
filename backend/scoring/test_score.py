@@ -18,11 +18,11 @@ class TestRatioResult:
 class TestProgressResult:
     # Riya's example from docs/scoring.md.
     def test_rise_beyond_noise_is_an_increase(self):
-        result = progress_result(current=1.78, baseline=1.70)
-        assert result.value == pytest.approx(4.70588, rel=1e-4)
+        result = progress_result(current=1.80, baseline=1.70)
+        assert result.value == pytest.approx(5.88235, rel=1e-4)
         assert result.status == "increased"
         assert result.explanation == (
-            "Your shoulder-to-waist ratio rose 4.7% since your first photo (1.70 → 1.78)."
+            "Your shoulder-to-waist ratio rose 5.9% since your first check-in (1.70 → 1.80)."
         )
 
     def test_fall_beyond_noise_is_a_decrease(self):
@@ -39,6 +39,8 @@ class TestProgressResult:
     def test_exactly_the_threshold_counts_as_a_change(self):
         result = progress_result(current=1.0 + NOISE_THRESHOLD, baseline=1.0)
         assert result.status == "increased"
+        result = progress_result(current=1.7 * (1 - NOISE_THRESHOLD), baseline=1.7)
+        assert result.status == "decreased"
 
     def test_inputs_let_anyone_recompute_the_value(self):
         result = progress_result(current=1.78, baseline=1.70)
@@ -74,10 +76,10 @@ class TestFlaggedResult:
 
 class TestSincePreviousResult:
     def test_uses_the_same_noise_rule_and_wording(self):
-        result = since_previous_result(current=1.78, previous=1.73)
+        result = since_previous_result(current=1.84, previous=1.73)
         assert result.status == "increased"
         assert result.explanation == (
-            "Your shoulder-to-waist ratio rose 2.9% since your previous check-in (1.73 → 1.78)."
+            "Your shoulder-to-waist ratio rose 6.4% since your previous check-in (1.73 → 1.84)."
         )
         assert result.formula == "(current - previous) / previous × 100"
         assert result.inputs["previous"] == 1.73

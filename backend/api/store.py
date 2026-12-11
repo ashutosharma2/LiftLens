@@ -22,13 +22,25 @@ class MeasurementStore(Protocol):
     def list_for_user(self, user_id: str) -> list[dict]: ...
 
 
-def _to_dynamo(card: dict) -> dict:
-    # boto3 rejects Python floats; DynamoDB numbers must be Decimal.
-    return {k: Decimal(str(v)) if isinstance(v, float) else v for k, v in card.items()}
+def _to_dynamo(value):
+    # boto3 rejects Python floats; DynamoDB numbers must be Decimal, including inside the photos list.
+    if isinstance(value, float):
+        return Decimal(str(value))
+    if isinstance(value, dict):
+        return {k: _to_dynamo(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_to_dynamo(v) for v in value]
+    return value
 
 
-def _from_dynamo(item: dict) -> dict:
-    return {k: float(v) if isinstance(v, Decimal) else v for k, v in item.items()}
+def _from_dynamo(value):
+    if isinstance(value, Decimal):
+        return float(value)
+    if isinstance(value, dict):
+        return {k: _from_dynamo(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_from_dynamo(v) for v in value]
+    return value
 
 
 class DynamoStore:

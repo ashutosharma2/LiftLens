@@ -64,8 +64,8 @@ def _timestamp(now: datetime) -> str:
 
 
 def _post(event: dict, user_id: str, deps: Deps) -> dict:
-    ingredients = parse_body(_body(event))
-    card = build_card(user_id, _timestamp(deps.now()), ingredients)
+    checkin = parse_body(_body(event))
+    card = build_card(user_id, _timestamp(deps.now()), checkin)
     deps.store.put(card)
 
     cards = deps.store.list_for_user(user_id)
