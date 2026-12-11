@@ -1,18 +1,17 @@
 # Next session: one task
 
-**Deploy the three-photo API, then take the first three-photo check-in**
-Check-ins now average three photos (ADR-009). The waist stays at 65%: 55% failed on fresh photos. The noise band is ±5.1% and the pose tolerance ±2.8°, both from the 2026-12-11 session. Method `2026-10-posemask-v2` has never been deployed, so the deployed API still accepts only the old single-photo body.
+**System-design doc and free CloudWatch alarms**
+Check-ins average three photos and the band is ±6.2%, calibrated through the app (ADR-009). The first three-photo check-in (2026-12-11) is the baseline.
 
-1. `aws sso login --profile liftlens`, then `backend/api/build.sh`.
-2. Plan the app stack (`AWS_PROFILE=liftlens-deploy terraform -chdir=infra/app plan -out=app.tfplan`); expect one in-place Lambda update and nothing else. Apply only after I've read the plan and said yes.
-3. Smoke test: an unauthenticated GET returns 401.
-4. Run the app locally and save one three-photo check-in, stepping out of frame between photos. It becomes the new baseline and pose reference.
+1. If the ±6.2% API isn't live yet: `backend/api/build.sh`, plan the app stack, apply only after I've read the plan and said yes.
+2. System-design doc: non-functional requirements (I decide them), a capacity check against the free-tier limits, failure modes, the threat model and the risks I accept.
+3. Free CloudWatch alarms on API errors and throttling, within the always-free alarm allowance (state its limit before adding any).
 
 Still open:
 - BACKLOG: side-on photos, flexed poses, body touching the frame edges, back photos as a feature.
-- System-design doc + free CloudWatch alarms, then M4 (which also makes the app usable on a phone). Design plan and apply in CI together with M4 (BACKLOG).
+- M4 next (which also makes the app usable on a phone). Design plan and apply in CI together with M4 (BACKLOG).
 
-Done when: the API is deployed, a three-photo check-in is saved, and History shows it as the new baseline with the ±5.1% band.
+Done when: the design doc is written and reviewed, and the alarms are deployed and tested with a forced error.
 
 ## End of every milestone
 - Update README.md (status table, key decisions) and docs/architecture.md (all diagrams; solid = built, dashed = planned).

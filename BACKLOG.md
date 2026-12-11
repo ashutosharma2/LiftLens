@@ -23,6 +23,7 @@
 - [x] Waist row at 55% instead of 65% (2026-10-17): validated on a fresh session (2026-12-11) and rejected, 3.78% against 65%'s 3.10% (ADR-009)
 - [ ] Fewer retakes with the full pose model (2026-12-11): same noise as lite, but 3 arms-touching retakes in 28 repeat photos against lite's 6. Costs a bigger download (9.4 MB vs 5.8 MB), a slower measure on phones and a new method version, so a new baseline
 - [ ] A fixed standing spot: distance from the camera and standing off-centre moved the ratio in both calibration sessions. Test a floor mark, or a retake when the shoulder share or position differs from the baseline check-in's, before adding either
+- [ ] Find why the app and the Python reference differ per photo (2026-12-11): up to 8% on photos where the body is smaller in the frame, under 2% on larger ones, and they flag different photos as arms touching. Suspects: GPU (browser) vs CPU (Python) inference, and canvas vs OpenCV resizing. The parity tests feed both the same landmarks and mask, so they check the maths, not the model
 - [ ] About 1 in 3 relaxed photos gets an arms-touching retake (5 of 17 on 2026-12-11). Watch it in real use; the full pose model and the setup tip (arms slightly out) are the levers
 - [x] When the Lambda concurrency quota increase is approved: add reserved concurrency (kill switch, API) and close the ADR exception
 - [ ] ADR (later): move the app into a separate member AWS account (SCPs apply there; keeps management account empty)

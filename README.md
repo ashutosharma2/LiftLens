@@ -16,7 +16,7 @@ The measuring happens in your browser. A pose model runs on your own device, fin
 
 LiftLens tracks one number: your shoulder-to-waist ratio, measured edge to edge on your outline. A ratio doesn't depend on how far away the camera was, so photos taken weeks apart stay comparable ([ADR-004](docs/adr/004-scale-free-measurements.md)).
 
-Each check-in takes three photos, stepping out of frame between them, and uses their average, because how you stand moves one photo's ratio by about 3% ([ADR-009](docs/adr/009-average-three-photos.md)). Your first check-in shows the ratio. Every later one shows the percent change since that first one, along with the formula, the inputs and a one-sentence explanation. A change within ±5.1% is reported as noise rather than progress; that band was calibrated from repeat photos ([scoring](docs/scoring.md)). Photos the numbers can't be trusted on, like a sideways shot or arms touching the waist, get a retake with a reason instead of a number ([ADR-008](docs/adr/008-capture-checks-and-pose-matching.md)).
+Each check-in takes three photos, stepping out of frame between them, and uses their average, because how you stand moves one photo's ratio by about 3% ([ADR-009](docs/adr/009-average-three-photos.md)). Your first check-in shows the ratio. Every later one shows the percent change since that first one, along with the formula, the inputs and a one-sentence explanation. A change within ±6.2% is reported as noise rather than progress; that band was calibrated from repeat photos measured by the app itself ([scoring](docs/scoring.md)). Photos the numbers can't be trusted on, like a sideways shot or arms touching the waist, get a retake with a reason instead of a number ([ADR-008](docs/adr/008-capture-checks-and-pose-matching.md)).
 
 You're only ever compared with yourself. There's no "ideal body" and no comparison with other users. Running it costs $0 a month, and automatic guardrails stop the app if that ever changes.
 
@@ -28,7 +28,7 @@ You're only ever compared with yourself. There's no "ideal body" and no comparis
 | M1 Measurement engine | ✅ | Browser measurement (TypeScript) matching the Python prototype; scoring module |
 | M2 Auth, API, data | ✅ | Cognito sign-up, DynamoDB, measurements API live and smoke-tested |
 | M3 Frontend | ✅ | Sign-in, guided capture, measuring on the device, save, history with trend; photo checks, three-photo check-ins and a noise band calibrated on fresh photos |
-| M4 Deploy | ⏳ | Next, after deploying the three-photo API: S3 + CloudFront |
+| M4 Deploy | ⏳ | Next, after the system-design doc and alarms: S3 + CloudFront |
 | M5 CI/CD | ⏳ | Tests and checks run on every pull request; plan and apply through OIDC come with M4 |
 | M6 Portfolio finish | | Screenshots, cost write-up |
 
@@ -107,7 +107,7 @@ The kill switch finds app resources by tag (`Project=LiftLens`, `Stack=app`), so
 | `infra/data/` | Terraform: measurement table and user pool, deletion-protected (deployed) |
 | `infra/app/` | Terraform: API Lambda and Function URL (deployed) |
 | `infra/modules/api/` | The API Lambda module used by `infra/app/` |
-| `dev/` | Python prototype, the reference-number export for the parity tests, and the calibration scripts (`check_noise.py`, `noise.py`, `compare_waist_rows.py`) |
+| `dev/` | Python prototype, the reference-number export for the parity tests, and the calibration scripts (`noise.py`, `compare_waist_rows.py`). Thresholds are calibrated in the app itself, at `localhost:5173/calibrate.html` under `npm run dev` |
 | `docs/` | [Project story](docs/project-story.md), [ADRs](docs/adr/), [architecture diagrams](docs/architecture.md), [API contract](docs/api.md) and [scoring](docs/scoring.md). The other files there describe the original FastAPI design and are marked superseded |
 | `.github/` | The checks workflow and the pull request template |
 

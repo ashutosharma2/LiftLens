@@ -17,10 +17,11 @@ from dataclasses import dataclass, field
 from math import isfinite
 
 # Changes smaller than this (as a fraction) are treated as measurement noise.
-# Calibrated on 2026-12-11 from 12 repeat photos with method 2026-10-posemask-v2,
-# for check-ins that average 3 photos: 2 x the SD of the gap between two
-# check-ins, rounded up (ADR-009, docs/scoring.md, dev/check_noise.py).
-NOISE_THRESHOLD = 0.051
+# Calibrated on 2026-12-11 from the app's own readings of 12 repeat photos with
+# method 2026-10-posemask-v2, for check-ins that average 3 photos: 2 x the SD
+# of the gap between two check-ins, rounded up (ADR-009, docs/scoring.md,
+# frontend/calibrate.html).
+NOISE_THRESHOLD = 0.062
 
 # Shoulder-to-waist ratios outside this range are rejected as implausible.
 MIN_RATIO = 0.8

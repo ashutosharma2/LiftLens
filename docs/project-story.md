@@ -2,7 +2,7 @@
 
 Scenario, Obstacle, Action, Result, Troubleshooting. This is how LiftLens was planned and built, the decisions behind it, and what went wrong along the way. The detailed reasoning for each decision is in the [ADRs](adr/).
 
-**Status:** in progress. Cost guardrails (M0), the measurement engine (M1), the backend (M2) and the browser app (M3) are done, along with the photo checks, and every pull request is now tested automatically (the start of M5). A fresh calibration showed one photo isn't steady enough, so each check-in now averages three. Next I'm deploying that change, then hosting the app on CloudFront (M4).
+**Status:** in progress. Cost guardrails (M0), the measurement engine (M1), the backend (M2) and the browser app (M3) are done, along with the photo checks, and every pull request is now tested automatically (the start of M5). A fresh calibration showed one photo isn't steady enough, so each check-in now averages three, with the noise band calibrated through the app itself. Next is a system-design doc and alarms, then hosting the app on CloudFront (M4).
 
 ---
 
@@ -106,7 +106,8 @@ My first instinct was to run the pose model in a Lambda. When I weighed it prope
 - Repeat photos had suggested moving the waist row from 65% to 55%, but that height was picked from six on the same photos. I wrote down the pass rule before taking a fresh set: 55% wins only if its spread is half of 65%'s or less. It scored 3.78% against 3.10%, so the waist stayed at 65%.
 - The fresh photos showed the real problem: one photo varies about 3.1%, so the ±2.4% band was too narrow. An honest band for single photos would be ±8.8%.
 - Tested MediaPipe's bigger pose models against a bar set beforehand. Neither reduced the spread, which showed the noise comes from how you stand, not from the model.
-- Each check-in now takes three photos, stepping out of frame between them, and the server averages them. Both thresholds come from the same session: ±5.1% for the noise band and ±2.8° for the pose.
+- Each check-in now takes three photos, stepping out of frame between them, and the server averages them. Both thresholds come from the same session: ±6.2% for the noise band and ±2.8° for the pose.
+- Moved calibration into the app itself. After the first real check-in, the app's numbers didn't match the Python script's for the same photos, so the thresholds now come from a dev-only page that runs photos through the app's own measuring code.
 
 ### 12. Tested every change automatically
 
@@ -311,5 +312,11 @@ Each entry gives the problem, its root cause, the fix, and what I took away from
 **The calibrated noise band was too narrow.**
 - *Problem:* the ±2.4% band came from one session in October, but the next two sessions both measured about 3.1% per photo.
 - *Cause:* the October session (0.83%) was unusually steady. Distance from the camera, standing off-centre and arm angle all move one photo's ratio, and bigger pose models didn't change that.
-- *Fix:* each check-in averages three photos taken after stepping out of frame, which brings the band to ±5.1% instead of the ±8.8% one photo would need.
+- *Fix:* each check-in averages three photos taken after stepping out of frame, which brings the band to ±6.2% as the app measures, instead of the ±10.7% one photo would need.
 - *Lesson:* one calibration session is one sample; repeat it before relying on it.
+
+**The calibration script and the app disagreed.**
+- *Problem:* the first saved three-photo check-in read 1.591, 1.534 and 1.638 for three photos the Python script had measured at 1.700, 1.673 and 1.663.
+- *Cause:* the thresholds had been calibrated with the Python reference, not with the app. Running all 28 calibration photos through the app's own code showed it's repeatable, but it differs from Python by up to 8% per photo and asks for retakes on different photos. The app runs the model on the GPU in the browser and the script on the CPU; the exact cause is still open.
+- *Fix:* recalibrated from the app's own readings (±6.2% instead of ±5.1%) and added a dev-only calibration page, so future thresholds come from what users actually run.
+- *Lesson:* calibrate the thing users run, not a reference that is supposed to match it.
