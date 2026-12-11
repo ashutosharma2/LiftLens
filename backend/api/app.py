@@ -23,6 +23,10 @@ logger = logging.getLogger()
 logger.setLevel(logging.INFO)
 
 PATH = "/api/measurements"
+# The sign-in token travels in its own header. CloudFront signs every request
+# it forwards to the API with AWS's signature, which overwrites the
+# Authorization header (ADR-010).
+TOKEN_HEADER = "x-liftlens-token"
 
 
 @dataclass
@@ -40,11 +44,10 @@ def _response(status: int, body: dict) -> dict:
     }
 
 
-def _bearer_token(event: dict) -> str:
-    header = (event.get("headers") or {}).get("authorization", "")
-    scheme, _, token = header.partition(" ")
-    if scheme.lower() != "bearer" or not token:
-        raise ApiError(401, "Missing bearer token")
+def _token(event: dict) -> str:
+    token = (event.get("headers") or {}).get(TOKEN_HEADER, "").strip()
+    if not token:
+        raise ApiError(401, "Missing sign-in token")
     return token
 
 
@@ -114,7 +117,7 @@ def route(event: dict, deps: Deps) -> dict:
         if method not in ("GET", "POST"):
             raise ApiError(405, "Method not allowed")
 
-        user_id = deps.verify(_bearer_token(event))
+        user_id = deps.verify(_token(event))
         return _post(event, user_id, deps) if method == "POST" else _get(user_id, deps)
     except ApiError as err:
         return _response(err.status, {"error": err.message})

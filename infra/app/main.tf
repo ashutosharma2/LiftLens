@@ -28,3 +28,11 @@ module "api" {
   client_id      = local.client_id
   package_dir    = "${path.module}/../../backend/api/build/package"
 }
+
+# The web app on S3 and CloudFront, with the API behind /api/* (ADR-010).
+module "web" {
+  source = "../modules/web"
+
+  api_function_name = module.api.function_name
+  api_function_url  = module.api.function_url
+}

@@ -2,7 +2,7 @@
 # Copies the MediaPipe runtime and pose model into public/ so the app serves
 # them itself (ADR-002). Both folders are gitignored: model files are never
 # committed. The model comes from dev/ (see dev/landmark_test.py for its source).
-# Usage: npm run models   (also runs before `npm run dev`)
+# Usage: npm run models   (also runs before `npm run dev` and `npm run build`)
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")/.." && pwd)"

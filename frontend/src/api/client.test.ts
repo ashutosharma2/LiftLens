@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ApiError, getHistory, saveMeasurement, SignedOutError, type ApiDeps } from './client'
+import { ApiError, getHistory, saveMeasurement, sha256Hex, SignedOutError, type ApiDeps } from './client'
 
 function deps(response: Response | Error, token: string | null = 'id-token'): ApiDeps & { fetch: ReturnType<typeof vi.fn> } {
   const fetch = vi.fn(async () => {
@@ -23,12 +23,16 @@ const PHOTO = {
 const CHECK_IN = { photos: [PHOTO, PHOTO, PHOTO], methodVersion: '2026-10-posemask-v2' }
 
 describe('API client', () => {
-  it('sends the ID token as a bearer token to the same-origin API path', async () => {
+  it('sends the ID token in its own header to the same-origin API path', async () => {
     const d = deps(json(200, { baselineTimestamp: null, measurements: [] }))
     await getHistory(d)
     const [url, init] = d.fetch.mock.calls[0] as [string, RequestInit]
     expect(url).toBe('/api/measurements')
-    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer id-token')
+    const headers = init.headers as Record<string, string>
+    expect(headers['x-liftlens-token']).toBe('id-token')
+    // CloudFront overwrites Authorization with its own signature, so the token must not travel there.
+    expect(headers.Authorization).toBeUndefined()
+    expect(headers['x-amz-content-sha256']).toBeUndefined()
   })
 
   it('posts the check-in photos as JSON', async () => {
@@ -37,6 +41,12 @@ describe('API client', () => {
     const [, init] = d.fetch.mock.calls[0] as [string, RequestInit]
     expect(init.method).toBe('POST')
     expect(JSON.parse(init.body as string)).toEqual(CHECK_IN)
+    // CloudFront needs the body's hash to sign a POST to the API.
+    expect((init.headers as Record<string, string>)['x-amz-content-sha256']).toBe(await sha256Hex(init.body as string))
+  })
+
+  it('hashes a body as lowercase hex SHA-256', async () => {
+    expect(await sha256Hex('abc')).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')
   })
 
   it('treats no token as signed out without calling the API', async () => {

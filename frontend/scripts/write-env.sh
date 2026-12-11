@@ -8,7 +8,9 @@ out="$root/frontend/.env.local"
 
 pool_id="$(terraform -chdir="$root/infra/data" output -raw user_pool_id)"
 client_id="$(terraform -chdir="$root/infra/data" output -raw web_client_id)"
-api_url="$(terraform -chdir="$root/infra/app" output -raw api_url)"
+# The dev server forwards /api/* through CloudFront: the API only answers
+# requests CloudFront has signed (ADR-010).
+api_url="$(terraform -chdir="$root/infra/app" output -raw site_url)"
 
 cat > "$out" <<ENV
 VITE_USER_POOL_ID=$pool_id
