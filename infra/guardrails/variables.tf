@@ -5,7 +5,7 @@ variable "region" {
 }
 
 variable "alert_email" {
-  description = "Email that receives guardrail budget alerts. Set in terraform.tfvars (gitignored)."
+  description = "Email that receives budget alerts and CloudWatch alarms. Set in terraform.tfvars (gitignored)."
   type        = string
 }
 

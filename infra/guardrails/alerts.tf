@@ -1,25 +1,38 @@
-# The budget publishes here; the kill switch listens.
+# The budget and the flood alarm publish here; the kill switch listens.
 resource "aws_sns_topic" "guardrail" {
   name = "liftlens-guardrail-alerts"
 }
 
-# Only AWS Budgets, acting for this account, may publish.
+# Only AWS Budgets and the flood alarm, acting for this account, may publish.
 resource "aws_sns_topic_policy" "guardrail" {
   arn = aws_sns_topic.guardrail.arn
 
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [{
-      Sid       = "AllowBudgetsPublish"
-      Effect    = "Allow"
-      Principal = { Service = "budgets.amazonaws.com" }
-      Action    = "SNS:Publish"
-      Resource  = aws_sns_topic.guardrail.arn
-      Condition = {
-        StringEquals = { "aws:SourceAccount" = local.account_id }
-        ArnLike      = { "aws:SourceArn" = "arn:aws:budgets::${local.account_id}:*" }
-      }
-    }]
+    Statement = [
+      {
+        Sid       = "AllowBudgetsPublish"
+        Effect    = "Allow"
+        Principal = { Service = "budgets.amazonaws.com" }
+        Action    = "SNS:Publish"
+        Resource  = aws_sns_topic.guardrail.arn
+        Condition = {
+          StringEquals = { "aws:SourceAccount" = local.account_id }
+          ArnLike      = { "aws:SourceArn" = "arn:aws:budgets::${local.account_id}:*" }
+        }
+      },
+      {
+        Sid       = "AllowFloodAlarmPublish"
+        Effect    = "Allow"
+        Principal = { Service = "cloudwatch.amazonaws.com" }
+        Action    = "SNS:Publish"
+        Resource  = aws_sns_topic.guardrail.arn
+        Condition = {
+          StringEquals = { "aws:SourceAccount" = local.account_id }
+          ArnEquals    = { "aws:SourceArn" = aws_cloudwatch_metric_alarm.api_flood.arn }
+        }
+      },
+    ]
   })
 }
 
