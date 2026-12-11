@@ -10,7 +10,7 @@ export function currentMethodItems(history: History): HistoryItem[] {
   return history.measurements.filter((item) => item.methodVersion === history.currentMethodVersion)
 }
 
-/** Check-ins that count for trends: everything except flagged photos, oldest first. */
+/** Check-ins that count for trends: everything except flagged check-ins, oldest first. */
 export function scoredItems(measurements: HistoryItem[]): HistoryItem[] {
   return measurements.filter((item) => item.score.status !== 'flagged')
 }

@@ -9,8 +9,10 @@ import { cameraOn, COUNTDOWN_SECONDS, initialPhase, next, PROBLEM_MESSAGE, type 
 import { fileToCanvas, frameToCanvas } from '../capture/photo'
 import { FULL_HEIGHT, Overlay, PhotoView, Stage } from '../capture/Stage'
 import { preloadModels } from '../measure/models'
+import { isComplete, PHOTOS_PER_CHECKIN, type AcceptedPhoto } from '../measure/photoSet'
 import { Button, Notice, Viewfinder } from '../ui/kit'
 import { MeasureStep } from './MeasureStep'
+import { SaveStep } from './SaveStep'
 
 // The setup tips. The first is the only guard against a tilted phone, so keep it.
 const TIPS: { icon: LucideIcon; text: string }[] = [
@@ -28,9 +30,14 @@ const REVIEW_CHECKS: { icon: LucideIcon; text: string }[] = [
   { icon: PersonStanding, text: 'Arms out' },
 ]
 
-/** Guided check-in photo: propped phone, front camera, body outline, 10 s countdown. */
+/**
+ * Guided check-in: three photos, each with a propped phone, front camera, body
+ * outline and 10 s countdown, stepping out of frame between them (ADR-009).
+ */
 export function CheckIn() {
   const [phase, dispatch] = useReducer(next, initialPhase)
+  // Photos measured and accepted so far: only their numbers, never the photos.
+  const [accepted, setAccepted] = useState<AcceptedPhoto[]>([])
   const videoRef = useRef<HTMLVideoElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const cancelCountdownRef = useRef<(() => void) | null>(null)
@@ -124,11 +131,35 @@ export function CheckIn() {
     if (fromCamera) void onOpenCamera()
   }
 
+  function onUsePhoto(photo: AcceptedPhoto) {
+    setAccepted((photos) => [...photos, photo])
+    dispatch({ type: 'restart' })
+  }
+
+  function onStartOver() {
+    setAccepted([])
+    dispatch({ type: 'restart' })
+  }
+
+  if (isComplete(accepted)) return <SaveStep photos={accepted} onStartOver={onStartOver} />
+
   if (phase.kind === 'setup') {
+    const done = accepted.length
     return (
       <main>
         <Viewfinder className="bg-graphite-900">
           <h1 className="text-2xl font-semibold">New check-in</h1>
+          {done === 0 ? (
+            <p className="mt-2 text-sm text-graphite-300">
+              {PHOTOS_PER_CHECKIN} photos, stepping out of frame between each. Their average is steadier than one photo.
+            </p>
+          ) : (
+            <div className="mt-4">
+              <Notice tone="info">
+                Photo {done} of {PHOTOS_PER_CHECKIN} done. Step out of frame and come back, then take photo {done + 1}.
+              </Notice>
+            </div>
+          )}
           <ol className="mt-6 grid grid-cols-2 gap-3">
             {TIPS.map(({ icon: Icon, text }) => (
               <li key={text} className="rounded-md border border-graphite-800 bg-graphite-950 p-4">
@@ -155,9 +186,16 @@ export function CheckIn() {
             <Lock aria-hidden className="size-3.5" />
             Your photo stays on this device
           </p>
-          <Link to="/history" className="mt-6 inline-block text-sm text-graphite-300 hover:text-graphite-100">
-            Back to history
-          </Link>
+          <div className="mt-6 flex items-center justify-between">
+            <Link to="/history" className="text-sm text-graphite-300 hover:text-graphite-100">
+              Back to history
+            </Link>
+            {done > 0 && (
+              <button type="button" onClick={onStartOver} className="text-sm text-graphite-300 hover:text-graphite-100">
+                Start over
+              </button>
+            )}
+          </div>
         </Viewfinder>
       </main>
     )
@@ -246,6 +284,13 @@ export function CheckIn() {
     )
   }
 
-  // ready: measure the photo on this device, then save or retake.
-  return <MeasureStep photo={phase.photo} onRetake={() => dispatch({ type: 'restart' })} />
+  // ready: measure the photo on this device, then use or retake it.
+  return (
+    <MeasureStep
+      photo={phase.photo}
+      photoNumber={accepted.length + 1}
+      onRetake={() => dispatch({ type: 'restart' })}
+      onUse={onUsePhoto}
+    />
+  )
 }

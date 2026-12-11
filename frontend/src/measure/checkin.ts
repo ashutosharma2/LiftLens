@@ -1,7 +1,7 @@
 // Turns a detection into what the check-in screen should do with the photo.
 // Pure, so every rule is unit-tested. The rule: retake what would be
 // meaningless, flag what is real but suspicious (ADR-004, ADR-008, docs/scoring.md).
-import type { Ingredients } from "../api/client";
+import type { PhotoIngredients } from "../api/client";
 import {
   armsTouchingWaist,
   EdgesNotFoundError,
@@ -9,7 +9,6 @@ import {
   isBackView,
   isSideways,
   measureFront,
-  METHOD_VERSION,
   MIN_SHOULDER_SHARE,
   missingParts,
   shoulderShare,
@@ -20,11 +19,12 @@ import {
 } from "./maths";
 
 /**
- * How far a photo's arm angle may be from the baseline's (degrees). In one room
- * the ratio moved about 1.3% per degree, so ±2° keeps pose within the noise band.
- * Placeholder until calibrated from same-session repeat photos (ADR-008).
+ * How far a photo's arm angle may be from the baseline check-in's mean angle
+ * (degrees). Calibrated on 2026-12-11 from 12 repeat photos with the noise
+ * band's recipe: 2 × the SD of the gap between two photos, rounded up
+ * (ADR-008, ADR-009, dev/check_noise.py).
  */
-export const POSE_TOLERANCE_DEG = 2;
+export const POSE_TOLERANCE_DEG = 2.8;
 
 /**
  * Arm angles accepted when there's no baseline yet. Relaxed arms measured
@@ -44,12 +44,12 @@ export type Outcome =
   | { kind: "hand-at-shoulder" }
   | { kind: "arms-touching" }
   | { kind: "pose"; armAngleDeg: number; baselineArmAngleDeg: number | null }
-  | { kind: "measured"; measurements: FrontMeasurements; ingredients: Ingredients; flagged: boolean };
+  | { kind: "measured"; measurements: FrontMeasurements; ingredients: PhotoIngredients; flagged: boolean };
 
 /**
  * Checks run in this order and only the first failure is shown, so the person
- * gets one clear fix at a time. baselineArmAngleDeg is the arm angle of the
- * user's baseline photo (null before the first check-in).
+ * gets one clear fix at a time. baselineArmAngleDeg is the mean arm angle of
+ * the user's baseline check-in (null before the first check-in).
  */
 export function assess(
   landmarks: Landmark[] | null,
@@ -93,8 +93,8 @@ export function assess(
   };
 }
 
-/** The five pixel ingredients and the arm angle the API stores, plus the method version (docs/api.md). */
-export function toIngredients(m: FrontMeasurements): Ingredients {
+/** The five pixel ingredients and the arm angle the API stores for one photo (docs/api.md). */
+export function toIngredients(m: FrontMeasurements): PhotoIngredients {
   return {
     shoulderEdgePx: m.shoulderWidthPx,
     waistEdgePx: m.waistWidthPx,
@@ -102,7 +102,6 @@ export function toIngredients(m: FrontMeasurements): Ingredients {
     hipJointPx: m.hipWidthPx,
     torsoLengthPx: m.torsoLengthPx,
     armAngleDeg: m.armAngleDeg,
-    methodVersion: METHOD_VERSION,
   };
 }
 
@@ -131,7 +130,7 @@ export function outcomeMessage(outcome: Outcome): string | null {
       }
       const then = formatDegrees(outcome.baselineArmAngleDeg);
       const way = outcome.armAngleDeg > outcome.baselineArmAngleDeg ? "closer to your body" : "a little further out";
-      return `Your arms are at ${now}; in your baseline photo they were at ${then}. Hold them ${way} and retake, so the photos compare.`;
+      return `Your arms are at ${now}; in your baseline check-in they were at ${then}. Hold them ${way} and retake, so the photos compare.`;
     }
     case "no-person":
       return "We couldn't find a person in this photo. Check the light and stand inside the outline.";
@@ -144,7 +143,7 @@ export function outcomeMessage(outcome: Outcome): string | null {
     case "measured":
       if (!outcome.flagged) return null;
       return outcome.measurements.shoulderCheck === "too_wide"
-        ? "Your arms may be in the shoulder outline. Retake with your arms slightly away from your sides, or save it flagged: it won't count towards progress."
-        : "Your shoulder outline looks too narrow. Retake facing the camera squarely, or save it flagged: it won't count towards progress.";
+        ? "Your arms may be in the shoulder outline. Retake with your arms slightly away from your sides, or use it flagged: the check-in is then saved flagged and won't count towards progress."
+        : "Your shoulder outline looks too narrow. Retake facing the camera squarely, or use it flagged: the check-in is then saved flagged and won't count towards progress.";
   }
 }
