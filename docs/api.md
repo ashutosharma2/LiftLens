@@ -10,13 +10,15 @@
 
 The rest of this document is the reference contract.
 
-One Lambda behind a Lambda Function URL, served through CloudFront at `/api/*` on the same domain as the web app. Requests and responses are JSON.
+One Lambda behind a Lambda Function URL, served through CloudFront at `/api/*` on the same address as the web app. CloudFront signs every request it forwards, and the Function URL refuses anything it hasn't signed, so calling the Function URL directly gets a 403 before any code runs ([ADR-010](adr/010-cloudfront-hosting.md)). Requests and responses are JSON.
 
 The browser measures the photo and sends only numbers ([ADR-002](adr/002-pose-extraction-in-browser.md)). Every request is treated as untrusted: the browser runs on the user's device, and anyone can edit a request in DevTools.
 
 ## Authentication
 
-Every request needs `Authorization: Bearer <Cognito ID token>`. The Lambda verifies the token's signature, issuer, audience and expiry, and takes the user's ID from its `sub` claim.
+Every request needs the Cognito ID token in `x-liftlens-token: <token>`. Not `Authorization`: CloudFront's signature overwrites that header, so a token there is ignored. The Lambda verifies the token's signature, issuer, audience and expiry, and takes the user's ID from its `sub` claim.
+
+A request with a body (the POST) also needs `x-amz-content-sha256`: the lowercase hex SHA-256 of the exact body. CloudFront can't sign the request without it. The app's API client adds both headers.
 
 **The user ID never comes from the request body.** If it did, anyone could read or write another user's history by changing one field.
 
@@ -180,7 +182,8 @@ Formulas and wording are in [scoring.md](scoring.md).
 | Status | When |
 |---|---|
 | 400 | Invalid body (message names the field) |
-| 401 | Missing, invalid or expired token |
+| 401 | Missing, invalid or expired token (`Missing sign-in token` when `x-liftlens-token` is absent) |
+| 403 | Sent to the Function URL directly instead of through CloudFront, or a POST without a matching `x-amz-content-sha256` (from AWS, before the Lambda runs) |
 | 404 | Any path other than `/api/measurements` |
 | 405 | Any method other than `GET` or `POST` |
 | 413 | Body larger than 2 KB |
