@@ -22,8 +22,8 @@ def deps(store, clock, key_lookup):
     )
 
 
-def event(method="GET", path="/api/measurements", token=None, body=None, b64=False):
-    headers = {"authorization": f"Bearer {token}"} if token else {}
+def event(method="GET", path="/api/measurements", token=None, body=None, b64=False, headers=None):
+    headers = headers if headers is not None else ({"x-liftlens-token": token} if token else {})
     if body is not None and b64:
         body = base64.b64encode(body.encode()).decode()
     return {
@@ -118,6 +118,13 @@ def test_error_statuses(deps, make_token, kwargs, status):
     got, body = call(deps, **kwargs)
     assert got == status
     assert "error" in body
+
+
+def test_token_comes_only_from_its_own_header(deps, make_token):
+    # CloudFront overwrites Authorization with its own signature, so a token there must not count.
+    response = route(event(headers={"authorization": f"Bearer {make_token()}"}), deps)
+    assert response["statusCode"] == 401
+    assert json.loads(response["body"]) == {"error": "Missing sign-in token"}
 
 
 def test_expired_token_is_401(deps, clock, make_token):

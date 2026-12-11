@@ -77,16 +77,28 @@ export interface ApiDeps {
 
 const PATH = '/api/measurements'
 
+/**
+ * The sign-in token's header. CloudFront signs every request it forwards to
+ * the API with AWS's signature, which overwrites Authorization (ADR-010).
+ */
+export const TOKEN_HEADER = 'x-liftlens-token'
+
+/** Hex SHA-256 of a request body: CloudFront can only sign a POST to the API with it (ADR-010). */
+export async function sha256Hex(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
 async function request<T>(deps: ApiDeps, init: RequestInit): Promise<T> {
   const token = await deps.getIdToken()
   if (!token) throw new SignedOutError()
 
+  const headers: Record<string, string> = { ...(init.headers as Record<string, string>), [TOKEN_HEADER]: token }
+  if (typeof init.body === 'string') headers['x-amz-content-sha256'] = await sha256Hex(init.body)
+
   let response: Response
   try {
-    response = await deps.fetch(PATH, {
-      ...init,
-      headers: { ...init.headers, Authorization: `Bearer ${token}` },
-    })
+    response = await deps.fetch(PATH, { ...init, headers })
   } catch {
     throw new ApiError(0, "Can't reach LiftLens. Check your connection and try again.")
   }
