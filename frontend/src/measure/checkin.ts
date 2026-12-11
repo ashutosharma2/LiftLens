@@ -20,9 +20,9 @@ import {
 
 /**
  * How far a photo's arm angle may be from the baseline check-in's mean angle
- * (degrees). Calibrated on 2026-12-11 from 12 repeat photos with the noise
- * band's recipe: 2 × the SD of the gap between two photos, rounded up
- * (ADR-008, ADR-009, dev/check_noise.py).
+ * (degrees). Calibrated on 2026-12-11 from the app's readings of 12 repeat
+ * photos with the noise band's recipe: 2 × the SD of the gap between two
+ * photos, rounded up (ADR-008, ADR-009, calibrate.html).
  */
 export const POSE_TOLERANCE_DEG = 2.8;
 
