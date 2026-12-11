@@ -1,8 +1,23 @@
 output "api_url" {
-  description = "Public Function URL (requests still need a valid token)."
+  description = "The API's Function URL. It answers only requests signed by the app's CloudFront distribution."
   value       = module.api.function_url
 }
 
 output "api_function_name" {
   value = module.api.function_name
+}
+
+output "site_url" {
+  description = "The app's address. The API is at /api/* on the same address."
+  value       = module.web.site_url
+}
+
+output "site_bucket" {
+  description = "Bucket the deploy script uploads the built app to."
+  value       = module.web.bucket_name
+}
+
+output "distribution_id" {
+  description = "CloudFront distribution the deploy script clears the cache of."
+  value       = module.web.distribution_id
 }

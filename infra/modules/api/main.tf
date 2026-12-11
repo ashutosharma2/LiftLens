@@ -1,6 +1,7 @@
-# The measurements API: one Lambda behind a public Function URL.
-# Anyone can reach the URL, but every request needs a valid Cognito token
-# (checked in the handler); reserved concurrency caps how many run at once.
+# The measurements API: one Lambda behind a Function URL that answers only
+# requests CloudFront has signed (the web module grants that). Every request
+# also needs a valid Cognito token, checked in the handler; reserved
+# concurrency caps how many run at once.
 
 data "archive_file" "package" {
   type        = "zip"
@@ -39,27 +40,11 @@ resource "aws_lambda_function" "api" {
   depends_on = [aws_cloudwatch_log_group.api]
 }
 
+# AWS_IAM: only signed requests get through, and the only signer allowed is
+# the app's CloudFront distribution (ADR-010).
 resource "aws_lambda_function_url" "api" {
   function_name      = aws_lambda_function.api.function_name
-  authorization_type = "NONE"
-}
-
-# Public Function URLs need both permissions: invoking via the URL, and the
-# underlying invoke, each limited to requests that arrive through the URL.
-resource "aws_lambda_permission" "public_url" {
-  statement_id           = "AllowPublicFunctionUrl"
-  action                 = "lambda:InvokeFunctionUrl"
-  function_name          = aws_lambda_function.api.function_name
-  principal              = "*"
-  function_url_auth_type = "NONE"
-}
-
-resource "aws_lambda_permission" "public_invoke_via_url" {
-  statement_id             = "AllowInvokeViaFunctionUrl"
-  action                   = "lambda:InvokeFunction"
-  function_name            = aws_lambda_function.api.function_name
-  principal                = "*"
-  invoked_via_function_url = true
+  authorization_type = "AWS_IAM"
 }
 
 resource "aws_iam_role" "api" {

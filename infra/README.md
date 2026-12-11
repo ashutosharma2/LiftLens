@@ -19,7 +19,7 @@ Three Terraform roots, each with its own state:
 |---|---|---|---|
 | `guardrails/` | Budget, budget action, deploy role, alert topic, kill switch, CloudWatch alarms and their email topic | Long-lived; never destroyed with the app | SSO admin (`liftlens` profile), so it stays fixable while the deploy role is locked |
 | `data/` | Measurement table, Cognito user pool and app client | Long-lived; deletion protection on both ([ADR-006](../docs/adr/006-protected-data-stack.md)) | `liftlens-deploy` role |
-| `app/` | API Lambda, Function URL, logs and role, via `modules/api` | Can be destroyed and recreated freely | `liftlens-deploy` role, which the budget action can lock |
+| `app/` | API Lambda, Function URL, logs and role (`modules/api`); the app's S3 bucket and CloudFront distribution (`modules/web`) | Can be destroyed and recreated freely, but cancel the CloudFront pricing plan first ([ADR-010](../docs/adr/010-cloudfront-hosting.md)) | `liftlens-deploy` role, which the budget action can lock |
 
 - Every resource gets default tags `Project`, `ManagedBy` and `Stack`. Because the roots don't share state, the kill switch finds app resources by tag (`Project=LiftLens`, `Stack=app`), so it can never stop itself.
 - No AWS profile is named in the code; credentials come from the environment (`AWS_PROFILE` locally, OIDC in CI).
@@ -57,7 +57,7 @@ The kill switch sets the app's Lambda concurrency to 0, so every request gets a 
 1. Find the cause first: the alarm email, the API's logs, and Cost Explorer for a budget alert.
 2. If it was the budget, the budget action has also attached `liftlens-deny-all` to the deploy role. Detach it as the SSO admin: `aws iam detach-role-policy --role-name liftlens-deploy --policy-arn arn:aws:iam::<account-id>:policy/liftlens-deny-all --profile liftlens`.
 3. Rebuild the package if `backend/api/build/` is missing (`backend/api/build.sh`), then plan the app stack. The plan should show only `reserved_concurrent_executions` going from 0 to 2. Apply it.
-4. Check: `curl <api_url>/api/measurements` answers 401 (`Missing bearer token`) instead of 429.
+4. Check: `curl <site_url>/api/measurements` answers 401 (`Missing sign-in token`) instead of 429. If the budget tripped, the kill switch also disabled the CloudFront distribution: enable it again in the console or by re-applying the app stack.
 
 ## Reference: running Terraform
 
