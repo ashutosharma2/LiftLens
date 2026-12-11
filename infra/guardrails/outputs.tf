@@ -12,3 +12,8 @@ output "kill_switch_function_name" {
   description = "Invoke manually to test the kill switch."
   value       = aws_lambda_function.kill_switch.function_name
 }
+
+output "ops_topic_arn" {
+  description = "SNS topic the ordinary CloudWatch alarms email through."
+  value       = aws_sns_topic.ops.arn
+}

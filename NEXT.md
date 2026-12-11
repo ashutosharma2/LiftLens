@@ -1,18 +1,16 @@
 # Next session: one task
 
-**Free CloudWatch alarms on API errors and throttling**
-The system-design doc is written (docs/system-design.md). Its failure-modes table says a bug or throttling is only visible in the logs today, so the alarms come next.
+**M4: host the app on S3 and CloudFront**
+The API, the alarms and the system-design doc are done. Hosting the app on CloudFront gives it an HTTPS address, which is what lets the camera and sign-in work on a phone.
 
-1. Decide what should alert, and how (email through the existing SNS topic, or a new one).
-2. Before adding anything, state the always-free alarm allowance, whether it's permanent, and what happens past it.
-3. Add the alarms in Terraform, plan, apply only after I've read the plan and said yes.
-4. Test each alarm with a forced error.
+1. Design it first, with the free-tier limit, permanence and overage stated for every new resource (S3, CloudFront, any certificate or DNS).
+2. Decide how the API is reached through CloudFront, so it can stop accepting direct requests (system-design.md, section 5).
+3. Design plan and apply in CI alongside it (BACKLOG: how much of a plan to print, and the state bucket's cost).
 
 Still open:
 - BACKLOG: side-on photos, flexed poses, body touching the frame edges, back photos as a feature.
-- M4 next (which also makes the app usable on a phone). Design plan and apply in CI together with M4 (BACKLOG).
 
-Done when: the alarms are deployed, each one has fired once on a forced error, and the email arrived.
+Done when: the app loads from its CloudFront address on a phone, and a check-in can be saved from there.
 
 ## End of every milestone
 - Update README.md (status table, key decisions) and docs/architecture.md (all diagrams; solid = built, dashed = planned).

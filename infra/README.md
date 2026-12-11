@@ -17,7 +17,7 @@ Three Terraform roots, each with its own state:
 
 | Root | Manages | Lifecycle | Applied as |
 |---|---|---|---|
-| `guardrails/` | Budget, budget action, deploy role, alert topic, kill switch | Long-lived; never destroyed with the app | SSO admin (`liftlens` profile), so it stays fixable while the deploy role is locked |
+| `guardrails/` | Budget, budget action, deploy role, alert topic, kill switch, CloudWatch alarms and their email topic | Long-lived; never destroyed with the app | SSO admin (`liftlens` profile), so it stays fixable while the deploy role is locked |
 | `data/` | Measurement table, Cognito user pool and app client | Long-lived; deletion protection on both ([ADR-006](../docs/adr/006-protected-data-stack.md)) | `liftlens-deploy` role |
 | `app/` | API Lambda, Function URL, logs and role, via `modules/api` | Can be destroyed and recreated freely | `liftlens-deploy` role, which the budget action can lock |
 
@@ -25,9 +25,21 @@ Three Terraform roots, each with its own state:
 - No AWS profile is named in the code; credentials come from the environment (`AWS_PROFILE` locally, OIDC in CI).
 - Provider versions are pinned exactly, and the lock files are committed.
 
+**Alarms** (`guardrails/alarms.tf`, 5 of the 10 always-free alarm metrics). Each checks a 5-minute window:
+
+| Alarm | Fires on | Does |
+|---|---|---|
+| `liftlens-api-server-errors` | Any 5xx from the API | Emails me, and again when it clears |
+| `liftlens-api-throttles` | Any request refused because both concurrency slots were busy | Emails me, and again when it clears |
+| `liftlens-table-throttles` | Any read or write the table refused | Emails me, and again when it clears |
+| `liftlens-api-flood` | 1,000 or more API requests | Runs the kill switch and emails me, only when it fires |
+
+The email alarms publish to their own topic, `liftlens-ops-alerts`, so they can never stop the app. Only the flood alarm may publish to the guardrail topic.
+
 ## Result
 
-- The guardrails stack is deployed (15 resources) and was tested end to end: a direct invoke of the kill switch, then a message through SNS that triggered it automatically.
+- The guardrails stack is deployed (22 resources) and was tested end to end: a direct invoke of the kill switch, then a message through SNS that triggered it automatically.
+- The alarms were tested on 2026-12-11. The three email alarms, forced into alarm, each sent their email. A real burst of 1,300 requests (705 ran, 595 were refused with a 429) tripped the flood alarm, which stopped the API within 2 minutes of the first request; it was restored with the steps below. Refused requests counted as throttles, not invocations, so they weren't billed.
 - The app stack can be destroyed and rebuilt without touching cost protection or user data.
 - The data stack (3 resources) and app stack (7 resources) are deployed and smoke-tested: sign-up, email confirmation, a saved measurement and the history read back.
 
@@ -37,6 +49,15 @@ Three Terraform roots, each with its own state:
 - **"Saved plan is stale".** A failed apply can still write state (for example, lookups only), which invalidates a saved plan. Check the state with `terraform state list`, run `plan` again, review it, then apply the new plan.
 - **No reserved concurrency (fixed).** The account's original Lambda limit of 10 allowed none ([ADR-003](../docs/adr/003-lambda-concurrency-exception.md)); after it was raised (to 400 on 2026-10-10, then 1,000 on 2026-10-15), the kill switch and API each reserve 2.
 - **The app plan fails with "no matching table" or similar.** The app stack reads the table and user pool created by `data/`; apply `data/` first.
+
+## Restoring after the kill switch
+
+The kill switch sets the app's Lambda concurrency to 0, so every request gets a 429. The email says which alarm fired: the budget (spend over $1) or the flood alarm.
+
+1. Find the cause first: the alarm email, the API's logs, and Cost Explorer for a budget alert.
+2. If it was the budget, the budget action has also attached `liftlens-deny-all` to the deploy role. Detach it as the SSO admin: `aws iam detach-role-policy --role-name liftlens-deploy --policy-arn arn:aws:iam::<account-id>:policy/liftlens-deny-all --profile liftlens`.
+3. Rebuild the package if `backend/api/build/` is missing (`backend/api/build.sh`), then plan the app stack. The plan should show only `reserved_concurrent_executions` going from 0 to 2. Apply it.
+4. Check: `curl <api_url>/api/measurements` answers 401 (`Missing bearer token`) instead of 429.
 
 ## Reference: running Terraform
 
