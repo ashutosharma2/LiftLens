@@ -1,37 +1,134 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/space-grotesk';
-@import '@fontsource-variable/inter';
-@import '@fontsource/ibm-plex-mono/latin-400.css';
-@import '@fontsource/ibm-plex-mono/latin-500.css';
+@import '@fontsource-variable/inter/opsz.css';
 
-/* Design tokens: dark graphite, one accent, three typefaces. */
+/*
+ * Design tokens. The accent is kept for what was measured and for the main
+ * action; everything else stays in the green-black neutrals. Amber only ever
+ * means a flagged check-in.
+ */
 @theme {
-  --font-display: 'Space Grotesk Variable', system-ui, sans-serif;
   --font-sans: 'Inter Variable', system-ui, sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
 
-  --color-graphite-950: #0e0f11;
-  --color-graphite-900: #16181b;
-  --color-graphite-800: #1f2226;
-  --color-graphite-700: #2c3036;
-  --color-graphite-500: #5b616b;
-  --color-graphite-300: #a3a9b3;
-  --color-graphite-100: #e6e8eb;
+  --color-ground: #07110e;
+  --color-surface: #0c1a15;
+  --color-raised: #12251e;
+  --color-line: #1d352c;
+  --color-ink: #e9f3ee;
+  --color-muted: #9db3a9;
+  --color-faint: #73897f;
+  --color-accent: #45d6a0;
+  --color-deep: #398f70;
+  --color-flag: #e7b35a;
+  --color-error: #f28b7a;
 
-  --color-signal: #c8f560;
-  --color-signal-dim: #8fb33f;
-  --color-warn: #f5b560;
-  --color-error: #f57a6a;
+  /* Numerals big enough to read as the subject of the page. */
+  --text-score: clamp(6.5rem, 19vw, 14rem);
+  --text-title: clamp(1.75rem, 3.2vw, 2.5rem);
 
-  /* The measuring step's scan line sweeping down the photo. */
+  --ease-measure: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* A small overshoot, like a needle settling on its reading. */
+  --ease-settle: linear(0, 0.22 8%, 0.75 22%, 1.04 34%, 1.07 40%, 1.02 54%, 0.994 68%, 1);
+
   --animate-scan: scan 1.8s ease-in-out infinite alternate;
+  --animate-draw-x: draw-x 0.9s var(--ease-measure) both;
+  --animate-caliper: caliper 0.7s var(--ease-settle) both;
+  --animate-appear: appear 0.4s ease-out both;
+  --animate-flash: flash 0.5s ease-out both;
+  --animate-loading: loading 1.6s ease-in-out infinite;
+  --animate-needle: needle 1.2s var(--ease-settle) both;
+  --animate-dash: dash 1.2s linear infinite;
+  --animate-drop: drop 0.6s var(--ease-settle) both;
 
   @keyframes scan {
     from {
-      top: 4%;
+      top: 2%;
     }
     to {
-      top: 96%;
+      top: 98%;
+    }
+  }
+  @keyframes draw-x {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  /* Opens from the middle out to both edges, the way a width is measured. */
+  @keyframes caliper {
+    from {
+      transform: scaleX(0);
+      opacity: 0;
+    }
+  }
+  @keyframes appear {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes flash {
+    from {
+      opacity: 0.9;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes loading {
+    0%,
+    100% {
+      opacity: 0.45;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+  @keyframes needle {
+    from {
+      left: 50%;
+    }
+  }
+  @keyframes dash {
+    to {
+      stroke-dashoffset: -14;
+    }
+  }
+  @keyframes drop {
+    from {
+      transform: translateY(-1.75rem);
+      opacity: 0;
+    }
+  }
+  @keyframes draw-path {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+  @keyframes wipe-in {
+    from {
+      clip-path: inset(0 0 100% 0);
+    }
+    to {
+      clip-path: inset(0 0 0 0);
+    }
+  }
+  @keyframes fade-out {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes run-down {
+    from {
+      transform: scaleX(1);
+    }
+    to {
+      transform: scaleX(0);
+    }
+  }
+  @keyframes sweep {
+    from {
+      transform: translateX(-120%);
+    }
+    to {
+      transform: translateX(120%);
     }
   }
 }
@@ -39,20 +136,112 @@
 @layer base {
   html {
     color-scheme: dark;
+    scrollbar-color: var(--color-line) var(--color-ground);
   }
 
   body {
-    @apply bg-graphite-950 font-sans text-graphite-100 antialiased;
+    @apply bg-ground font-sans text-ink antialiased;
     min-height: 100dvh;
+    font-optical-sizing: auto;
+    font-feature-settings: 'cv11', 'ss03';
   }
 
   h1,
   h2,
   h3 {
-    @apply font-display tracking-tight;
+    @apply font-semibold tracking-tight text-balance;
+  }
+
+  p {
+    @apply text-pretty;
+  }
+
+  ::selection {
+    background: var(--color-deep);
+    color: var(--color-ink);
   }
 
   :focus-visible {
-    @apply outline-2 outline-offset-2 outline-signal;
+    @apply outline-2 outline-offset-3 outline-accent;
   }
+}
+
+/* Numbers that line up and don't jump while they change. */
+@utility numeral {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+}
+
+@utility draw-path {
+  stroke-dasharray: 1;
+  animation: draw-path 1.6s var(--ease-measure) both;
+}
+
+/* A light that runs across the main button when it's pointed at. */
+@utility sweep {
+  position: relative;
+  overflow: hidden;
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.35), transparent);
+    transform: translateX(-120%);
+    pointer-events: none;
+  }
+  @media (hover: hover) {
+    &:hover::after {
+      animation: sweep 0.7s var(--ease-measure);
+    }
+  }
+}
+
+/*
+ * Moving between pages: the new one is revealed from the top down, like the
+ * measuring scan. The header stays put and its marker slides to the new tab.
+ */
+::view-transition-old(root) {
+  animation: fade-out 0.16s ease-out both;
+}
+::view-transition-new(root) {
+  animation: wipe-in 0.5s var(--ease-measure) both;
+}
+::view-transition-group(nav-marker),
+::view-transition-group(score) {
+  animation-duration: 0.45s;
+  animation-timing-function: var(--ease-measure);
+}
+
+/* Off for people who ask for less motion, in the system or in Settings. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+:root[data-motion='off'] {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+  }
+}
+:root[data-motion='off']::view-transition-group(*),
+:root[data-motion='off']::view-transition-old(*),
+:root[data-motion='off']::view-transition-new(*) {
+  animation: none !important;
 }

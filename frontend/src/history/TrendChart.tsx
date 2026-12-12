@@ -1,53 +1,49 @@
-import { useState } from 'react'
+import { useState, type PointerEvent } from 'react'
 import type { HistoryItem } from '../api/client'
-import { formatPercent } from './trend'
+import { useSize } from '../ui/useSize'
+import { labelled, ratioAxis } from './chartScale'
+import { noiseLabel, shortDate, STATUS_LABEL } from './format'
 
-const STATUS_WORD: Record<HistoryItem['score']['status'], string> = {
-  baseline: 'Baseline',
-  increased: 'Increased',
-  decreased: 'Decreased',
-  no_clear_change: 'No clear change',
-  flagged: 'Flagged',
-}
-
-function shortDate(timestamp: string): string {
-  return new Date(timestamp).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
-}
+const LEFT = 44
+const RIGHT = 14
+const TOP = 14
+const BOTTOM = 30
 
 /**
- * Shoulder-to-waist over time: a dashed baseline, a shaded noise band and
- * one point per scored check-in (flagged ones are left out by the caller).
- * Lines are SVG stretched to the box; points are HTML buttons so they stay
- * round, can be tapped, and can be reached with the keyboard.
+ * Shoulder-to-waist over time: the baseline, the server's noise band and one
+ * point per scored check-in (flagged ones are left out by the caller). Moving
+ * along the chart picks the nearest check-in; each point is also a button, so
+ * it works by touch and keyboard.
  */
 export function TrendChart({
   items,
   baseline,
   noiseThreshold,
+  selected = null,
+  onHover,
+  onSelect,
+  className = 'h-64',
 }: {
   items: HistoryItem[]
   baseline: number
-  /** From the server (0.024 = ±2.4%), so the band always matches the score. */
+  /** From the server, so the band always matches the score. */
   noiseThreshold: number
+  selected?: HistoryItem | null
+  onHover?: (item: HistoryItem | null) => void
+  onSelect?: (item: HistoryItem) => void
+  className?: string
 }) {
+  const [ref, { width, height }] = useSize<HTMLDivElement>()
   const [active, setActive] = useState<number | null>(null)
 
   const times = items.map((i) => new Date(i.timestamp).getTime())
   const values = items.map((i) => i.shoulderToWaist)
-  const bandLow = baseline * (1 - noiseThreshold)
-  const bandHigh = baseline * (1 + noiseThreshold)
-  const low = Math.min(...values, bandLow)
-  const high = Math.max(...values, bandHigh)
-  const pad = (high - low) * 0.15
-  const yMin = low - pad
-  const yMax = high + pad
+  const axis = ratioAxis(values, baseline, noiseThreshold)
   const tMin = Math.min(...times)
   const tSpan = Math.max(...times) - tMin || 1
-
-  // Percent positions inside the plot, leaving room so edge points aren't clipped.
-  const x = (t: number) => 4 + ((t - tMin) / tSpan) * 92
-  const y = (v: number) => ((yMax - v) / (yMax - yMin)) * 100
-  const points = items.map((item, i) => ({ item, left: x(times[i]), top: y(values[i]) }))
+  const x = (t: number) => LEFT + 8 + ((t - tMin) / tSpan) * (width - LEFT - RIGHT - 16)
+  const y = (v: number) => TOP + ((axis.max - v) / (axis.max - axis.min)) * (height - TOP - BOTTOM)
+  const points = items.map((item, i) => ({ item, x: x(times[i]), y: y(values[i]) }))
   const last = points.length - 1
 
   const first = items[0]
@@ -55,94 +51,118 @@ export function TrendChart({
   const summary =
     `Shoulder-to-waist ratio over ${items.length} check-ins, from ${first.shoulderToWaist.toFixed(2)} on ${shortDate(first.timestamp)} ` +
     `to ${latest.shoulderToWaist.toFixed(2)} on ${shortDate(latest.timestamp)}. ` +
-    `The shaded band is ±${+(noiseThreshold * 100).toFixed(1)}% around your baseline of ${baseline.toFixed(2)}.`
+    `The shaded band is ${noiseLabel(noiseThreshold)} around your baseline of ${baseline.toFixed(2)}.`
+
+  function point(index: number | null) {
+    setActive(index)
+    onHover?.(index === null ? null : items[index])
+  }
+
+  function onMove(event: PointerEvent<HTMLDivElement>) {
+    if (event.pointerType === 'touch') return // a finger is scrolling; tapping a point still works
+    const at = event.clientX - event.currentTarget.getBoundingClientRect().left
+    let nearest = 0
+    points.forEach((p, i) => {
+      if (Math.abs(p.x - at) < Math.abs(points[nearest].x - at)) nearest = i
+    })
+    if (nearest !== active) point(nearest)
+  }
+
+  const shown = active === null ? null : points[active]
 
   return (
     <figure>
       <figcaption className="sr-only">{summary}</figcaption>
-      <div className="flex gap-3">
-        <div aria-hidden className="flex w-9 flex-col justify-between py-1 text-right font-mono text-[11px] text-graphite-500">
-          <span>{yMax.toFixed(2)}</span>
-          <span>{yMin.toFixed(2)}</span>
-        </div>
-        <div className="relative h-44 flex-1" onMouseLeave={() => setActive(null)}>
-          <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible">
-            <rect x="0" y={y(bandHigh)} width="100" height={y(bandLow) - y(bandHigh)} className="fill-signal/8" />
-            <line
-              x1="0"
-              x2="100"
-              y1={y(baseline)}
-              y2={y(baseline)}
-              strokeDasharray="4 4"
-              vectorEffect="non-scaling-stroke"
-              className="stroke-graphite-500"
-            />
-            <polyline
-              points={points.map((p) => `${p.left},${p.top}`).join(' ')}
-              fill="none"
-              strokeWidth="2"
-              strokeLinejoin="round"
-              vectorEffect="non-scaling-stroke"
-              className="stroke-graphite-300"
-            />
-          </svg>
-          <span
-            aria-hidden
-            className="absolute right-0 -translate-y-full pb-0.5 font-mono text-[10px] uppercase tracking-wider text-graphite-500"
-            style={{ top: `${y(baseline)}%` }}
-          >
-            Baseline
-          </span>
-
-          {points.map((p, i) => (
-            <button
-              key={p.item.timestamp}
-              type="button"
-              aria-label={`${shortDate(p.item.timestamp)}: ${p.item.shoulderToWaist.toFixed(2)}, ${STATUS_WORD[p.item.score.status]}`}
-              onMouseEnter={() => setActive(i)}
-              onFocus={() => setActive(i)}
-              onBlur={() => setActive(null)}
-              onClick={() => setActive(active === i ? null : i)}
-              className="absolute flex size-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full"
-              style={{ left: `${p.left}%`, top: `${p.top}%` }}
-            >
-              <span
-                className={`block rounded-full ${
-                  i === last ? 'size-3 bg-signal ring-4 ring-signal/20' : 'size-2.5 border-2 border-graphite-300 bg-graphite-900'
-                } ${active === i ? 'scale-125' : ''} transition-transform`}
+      <div ref={ref} className={`relative ${className}`} onPointerMove={onMove} onPointerLeave={() => point(null)}>
+        {width > 0 && (
+          <>
+            <svg aria-hidden width={width} height={height} className="absolute inset-0 overflow-visible">
+              {axis.ticks.map((tick) => (
+                <g key={tick}>
+                  <line x1={LEFT} x2={width - RIGHT} y1={y(tick)} y2={y(tick)} className="stroke-line/70" />
+                  <text x={LEFT - 10} y={y(tick)} dy="0.35em" textAnchor="end" className="numeral fill-faint text-[0.8125rem] tracking-normal">
+                    {tick.toFixed(2)}
+                  </text>
+                </g>
+              ))}
+              <rect
+                x={LEFT}
+                width={width - LEFT - RIGHT}
+                y={y(baseline * (1 + noiseThreshold))}
+                height={y(baseline * (1 - noiseThreshold)) - y(baseline * (1 + noiseThreshold))}
+                className="animate-appear fill-deep/18"
               />
-            </button>
-          ))}
+              <line x1={LEFT} x2={width - RIGHT} y1={y(baseline)} y2={y(baseline)} strokeDasharray="5 5" className="stroke-deep" />
+              <text x={width - RIGHT - 8} y={y(baseline) + 17} textAnchor="end" className="fill-muted text-[0.8125rem]">
+                Baseline
+              </text>
+              {shown && <line x1={shown.x} x2={shown.x} y1={TOP} y2={height - BOTTOM} className="stroke-faint" />}
+              <polyline
+                points={points.map((p) => `${p.x},${p.y}`).join(' ')}
+                fill="none"
+                pathLength={1}
+                strokeWidth="2"
+                strokeLinejoin="round"
+                strokeLinecap="round"
+                className="draw-path stroke-accent"
+              />
+              {labelled(
+                points.map((p) => p.x),
+                76,
+              ).map((i) => (
+                <text
+                  key={i}
+                  x={points[i].x}
+                  y={height - 8}
+                  textAnchor={points[i].x > width - 50 ? 'end' : points[i].x < LEFT + 30 ? 'start' : 'middle'}
+                  className="fill-faint text-[0.8125rem]"
+                >
+                  {shortDate(items[i].timestamp)}
+                </text>
+              ))}
+            </svg>
 
-          {active !== null && <Tooltip point={points[active]} />}
-        </div>
-      </div>
-      <div aria-hidden className="mt-2 flex justify-between pl-12 font-mono text-[11px] text-graphite-500">
-        <span>{shortDate(first.timestamp)}</span>
-        <span>{shortDate(latest.timestamp)}</span>
+            {points.map((p, i) => {
+              const chosen = p.item === selected
+              return (
+                <button
+                  key={p.item.timestamp}
+                  type="button"
+                  aria-label={`${shortDate(p.item.timestamp)}: ${p.item.shoulderToWaist.toFixed(2)}, ${STATUS_LABEL[p.item.score.status]}`}
+                  aria-pressed={onSelect ? chosen : undefined}
+                  onFocus={() => point(i)}
+                  onBlur={() => point(null)}
+                  onClick={() => (onSelect ? onSelect(p.item) : point(i))}
+                  className="absolute flex size-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full"
+                  style={{ left: p.x, top: p.y }}
+                >
+                  <span
+                    className={`block animate-appear rounded-full transition-transform duration-200 ease-settle ${
+                      chosen ? 'size-3.5 bg-accent ring-4 ring-accent/25' : 'size-2.5 border-2 border-accent bg-ground'
+                    } ${active === i ? 'scale-140' : ''}`}
+                    style={{ animationDelay: `${300 + (i / Math.max(1, last)) * 900}ms` }}
+                  />
+                </button>
+              )
+            })}
+
+            {shown && (
+              <div
+                role="status"
+                className="pointer-events-none absolute z-10 rounded-[10px] border border-line bg-raised px-3 py-2 text-sm whitespace-nowrap"
+                style={{
+                  left: Math.min(Math.max(shown.x, LEFT + 60), width - 70),
+                  top: shown.y,
+                  transform: `translate(-50%, ${shown.y < 80 ? '1.1rem' : 'calc(-100% - 1.1rem)'})`,
+                }}
+              >
+                <span className="numeral font-semibold tracking-normal text-ink">{shown.item.shoulderToWaist.toFixed(2)}</span>{' '}
+                <span className="text-muted">on {shortDate(shown.item.timestamp)}</span>
+              </div>
+            )}
+          </>
+        )}
       </div>
     </figure>
-  )
-}
-
-function Tooltip({ point }: { point: { item: HistoryItem; left: number; top: number } }) {
-  const { item } = point
-  // Keep the tooltip inside the chart near the left and right edges.
-  const align = point.left < 20 ? 'translate-x-0' : point.left > 80 ? '-translate-x-full' : '-translate-x-1/2'
-  const below = point.top < 35
-  return (
-    <div
-      role="status"
-      className={`pointer-events-none absolute z-10 whitespace-nowrap rounded-md border border-graphite-700 bg-graphite-950 px-3 py-2 shadow-lg ${align} ${
-        below ? 'translate-y-4' : '-translate-y-[calc(100%+1rem)]'
-      }`}
-      style={{ left: `${point.left}%`, top: `${point.top}%` }}
-    >
-      <p className="text-xs text-graphite-300">{shortDate(item.timestamp)}</p>
-      <p className="font-mono text-base text-graphite-100">{item.shoulderToWaist.toFixed(2)}</p>
-      <p className="text-xs text-graphite-300">
-        {item.isBaseline ? 'Baseline' : `${formatPercent(item.score.value)} vs baseline`}
-      </p>
-    </div>
   )
 }

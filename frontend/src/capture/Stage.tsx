@@ -2,19 +2,18 @@
 // and the measuring step. The photo is shown in place and never copied anywhere.
 import { useEffect, useRef, type ReactNode } from 'react'
 
-// Camera and review pictures: nearly full height, leaving room for the header,
-// one line of text or chips, and the buttons.
-export const FULL_HEIGHT = 'calc(100dvh - 12rem)'
+/** Nearly full height on a phone, leaving room for the header, one line of text and the buttons. */
+export const FULL_HEIGHT = 'calc(100dvh - 13rem)'
 
 /**
- * Frame shaped exactly like the picture (width / height), so the outline drawn
- * over it lines up with the photo. No taller than maxHeight (default 70% of the screen).
+ * Frame shaped exactly like the picture (width / height), so anything drawn
+ * over it lines up with the photo.
  */
-export function Stage({ aspect, maxHeight = '70dvh', children }: { aspect: number; maxHeight?: string; children: ReactNode }) {
+export function Stage({ aspect, children }: { aspect: number; children: ReactNode }) {
   return (
     <div
-      className="relative mx-auto overflow-hidden rounded-md bg-black"
-      style={{ aspectRatio: aspect, width: `min(100%, calc(${maxHeight} * ${aspect}))` }}
+      className="relative mx-auto overflow-hidden rounded-xl bg-black ring-1 ring-line"
+      style={{ aspectRatio: aspect, width: `min(100%, calc(${FULL_HEIGHT} * ${aspect}))` }}
     >
       {children}
     </div>
@@ -22,9 +21,7 @@ export function Stage({ aspect, maxHeight = '70dvh', children }: { aspect: numbe
 }
 
 export function Overlay({ children }: { children: ReactNode }) {
-  return (
-    <div className="absolute inset-0 flex items-center justify-center bg-black/30 text-sm text-graphite-100">{children}</div>
-  )
+  return <div className="absolute inset-0 flex items-center justify-center bg-black/40 text-ink">{children}</div>
 }
 
 /** Shows the in-memory photo canvas without copying it anywhere. */
@@ -34,4 +31,17 @@ export function PhotoView({ photo }: { photo: HTMLCanvasElement }) {
     ref.current?.replaceChildren(photo)
   }, [photo])
   return <div ref={ref} className="h-full w-full [&>canvas]:h-full [&>canvas]:w-full [&>canvas]:object-cover" />
+}
+
+/**
+ * One check-in screen: the picture, with its controls beside it on wide screens
+ * and under it on phones.
+ */
+export function StageLayout({ picture, children }: { picture: ReactNode; children: ReactNode }) {
+  return (
+    <div className="grid gap-5 pt-5 lg:grid-cols-[1fr_22rem] lg:items-center lg:gap-14 lg:pt-8">
+      <div className="min-w-0">{picture}</div>
+      <div className="min-w-0">{children}</div>
+    </div>
+  )
 }

@@ -2,8 +2,9 @@ import { signIn } from 'aws-amplify/auth'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { authErrorMessage } from '../auth/errors'
-import { AuthPage, Button, Field, Notice } from '../ui/kit'
-import { AuthIntro } from './AuthIntro'
+import { safeNext } from '../auth/next'
+import { Button, Field, Notice } from '../ui/kit'
+import { AuthPage } from './AuthPage'
 
 export function SignIn() {
   const navigate = useNavigate()
@@ -12,7 +13,7 @@ export function SignIn() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const next = params.get('next') ?? '/history'
+  const next = safeNext(params.get('next'))
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
@@ -39,7 +40,7 @@ export function SignIn() {
   }
 
   return (
-    <AuthPage title="Sign in" subtitle="Welcome back." intro={<AuthIntro />}>
+    <AuthPage title="Sign in" subtitle="Welcome back." intro>
       <form onSubmit={onSubmit} className="space-y-4">
         {params.get('verified') && <Notice tone="info">Email confirmed. Sign in to continue.</Notice>}
         {params.get('reset') && <Notice tone="info">Password changed. Sign in with your new password.</Notice>}
@@ -54,15 +55,15 @@ export function SignIn() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
-        <Button type="submit" disabled={busy}>
+        <Button type="submit" disabled={busy} className="w-full">
           {busy ? 'Signing in…' : 'Sign in'}
         </Button>
       </form>
       <div className="mt-6 flex justify-between text-sm">
-        <Link to="/signup" className="text-signal hover:underline">
+        <Link to="/signup" className="font-medium text-accent underline-offset-4 hover:underline">
           Create an account
         </Link>
-        <Link to="/forgot-password" className="text-graphite-300 hover:text-graphite-100">
+        <Link to="/forgot-password" className="text-muted transition-colors hover:text-ink">
           Forgot password?
         </Link>
       </div>

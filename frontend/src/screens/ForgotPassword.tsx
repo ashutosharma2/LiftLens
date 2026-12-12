@@ -3,7 +3,8 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { PASSWORD_RULES } from '../auth/amplify'
 import { authErrorMessage } from '../auth/errors'
-import { AuthPage, Button, Field, Notice } from '../ui/kit'
+import { Button, Field, Notice } from '../ui/kit'
+import { AuthPage } from './AuthPage'
 
 export function ForgotPassword() {
   const navigate = useNavigate()
@@ -49,12 +50,12 @@ export function ForgotPassword() {
         <form onSubmit={requestCode} className="space-y-4">
           {error && <Notice tone="error">{error}</Notice>}
           <Field label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-          <Button type="submit" disabled={busy}>
+          <Button type="submit" disabled={busy} className="w-full">
             {busy ? 'Sending…' : 'Send code'}
           </Button>
         </form>
         <p className="mt-6 text-sm">
-          <Link to="/signin" className="text-graphite-300 hover:text-graphite-100">
+          <Link to="/signin" className="text-muted transition-colors hover:text-ink">
             Back to sign in
           </Link>
         </p>
@@ -85,7 +86,7 @@ export function ForgotPassword() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
-        <Button type="submit" disabled={busy}>
+        <Button type="submit" disabled={busy} className="w-full">
           {busy ? 'Saving…' : 'Change password'}
         </Button>
       </form>

@@ -59,6 +59,12 @@ describe('API client', () => {
     await expect(getHistory(deps(json(401, { error: 'Token expired' })))).rejects.toBeInstanceOf(SignedOutError)
   })
 
+  it('explains a 403, which AWS sends before the API runs, in plain words', async () => {
+    const err = await getHistory(deps(json(403, { Message: 'Forbidden' }))).catch((e) => e)
+    expect(err).toBeInstanceOf(ApiError)
+    expect(err.message).toBe("LiftLens isn't reachable right now. Try again later.")
+  })
+
   it('turns 503 into a friendly busy message', async () => {
     const err = await getHistory(deps(json(503, { error: 'Service busy' }))).catch((e) => e)
     expect(err).toBeInstanceOf(ApiError)

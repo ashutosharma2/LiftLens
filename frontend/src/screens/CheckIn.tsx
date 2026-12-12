@@ -1,15 +1,17 @@
-import { useEffect, useReducer, useRef, useState, type ChangeEvent } from 'react'
-import { Frame, Lock, MoveHorizontal, PersonStanding, Repeat, ScanFace, Smartphone, Timer, type LucideIcon } from 'lucide-react'
-import { Link } from 'react-router'
+import { useEffect, useReducer, useRef, useState, type DragEvent } from 'react'
+import { Camera, Frame, ImageUp, MoveHorizontal, PersonStanding, Repeat, ScanFace, Smartphone, type LucideIcon } from 'lucide-react'
 import { createBeeper, type Beeper } from '../capture/beep'
 import { BodyOutline } from '../capture/BodyOutline'
 import { openCamera, stopCamera } from '../capture/camera'
 import { startCountdown } from '../capture/countdown'
 import { cameraOn, COUNTDOWN_SECONDS, initialPhase, next, PROBLEM_MESSAGE, type CaptureProblem } from '../capture/flow'
 import { fileToCanvas, frameToCanvas } from '../capture/photo'
-import { FULL_HEIGHT, Overlay, PhotoView, Stage } from '../capture/Stage'
+import { PhotoCount } from '../capture/PhotoCount'
+import { SetupDiagram } from '../capture/SetupDiagram'
+import { Overlay, PhotoView, Stage, StageLayout } from '../capture/Stage'
 import { preloadModels } from '../measure/models'
 import { isComplete, PHOTOS_PER_CHECKIN, type AcceptedPhoto } from '../measure/photoSet'
+import { buttonClass } from '../ui/buttonClass'
 import { Button, Notice, Viewfinder } from '../ui/kit'
 import { MeasureStep } from './MeasureStep'
 import { SaveStep } from './SaveStep'
@@ -44,6 +46,7 @@ export function CheckIn() {
   const beeperRef = useRef<Beeper | null>(null)
   const mountedRef = useRef(true)
   const [videoAspect, setVideoAspect] = useState(3 / 4)
+  const [dragging, setDragging] = useState(false)
 
   // The camera runs only while opening, live or counting down. Leaving those
   // phases, or leaving the screen, turns it off.
@@ -114,15 +117,19 @@ export function CheckIn() {
     dispatch({ type: 'cancel' })
   }
 
-  async function onUpload(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    event.target.value = '' // so choosing the same file again still fires
+  async function onFile(file: File | undefined) {
     if (!file) return
     try {
       dispatch({ type: 'uploaded', photo: await fileToCanvas(file) })
     } catch {
       dispatch({ type: 'failed', problem: 'bad-file' })
     }
+  }
+
+  function onDrop(event: DragEvent) {
+    event.preventDefault()
+    setDragging(false)
+    void onFile(event.dataTransfer.files[0])
   }
 
   function onRetake() {
@@ -143,154 +150,194 @@ export function CheckIn() {
 
   if (isComplete(accepted)) return <SaveStep photos={accepted} onStartOver={onStartOver} />
 
+  const done = accepted.length
+
   if (phase.kind === 'setup') {
-    const done = accepted.length
     return (
-      <main>
-        <Viewfinder className="bg-graphite-900">
-          <h1 className="text-2xl font-semibold">New check-in</h1>
-          {done === 0 ? (
-            <p className="mt-2 text-sm text-graphite-300">
-              {PHOTOS_PER_CHECKIN} photos, stepping out of frame between each. Their average is steadier than one photo.
-            </p>
-          ) : (
-            <div className="mt-4">
-              <Notice tone="info">
-                Photo {done} of {PHOTOS_PER_CHECKIN} done. Step out of frame and come back, then take photo {done + 1}.
-              </Notice>
-            </div>
-          )}
-          <ol className="mt-6 grid grid-cols-2 gap-3">
+      <div className="grid gap-10 pt-8 lg:min-h-[calc(100dvh-6rem)] lg:grid-cols-[1fr_1.1fr] lg:items-center lg:gap-16">
+        <title>New check-in | LiftLens</title>
+        <div className="order-2 lg:order-none">
+          <SetupDiagram />
+          <ul className="mt-7 grid gap-x-8 gap-y-4 sm:grid-cols-2">
             {TIPS.map(({ icon: Icon, text }) => (
-              <li key={text} className="rounded-md border border-graphite-800 bg-graphite-950 p-4">
-                <Icon aria-hidden className="size-6 text-signal" strokeWidth={1.75} />
-                <p className="mt-3 text-sm leading-snug text-graphite-100">{text}</p>
+              <li key={text} className="flex items-center gap-3 text-[0.9375rem]">
+                <Icon aria-hidden className="size-5 shrink-0 text-accent" strokeWidth={1.75} />
+                {text}
               </li>
             ))}
-          </ol>
+          </ul>
+        </div>
+
+        <div>
+          <h1 className="text-title leading-tight">{done === 0 ? 'New check-in' : `Photo ${done + 1} of ${PHOTOS_PER_CHECKIN}`}</h1>
+          <p className="mt-2 max-w-md leading-relaxed text-muted">
+            {done === 0
+              ? `You'll take ${PHOTOS_PER_CHECKIN} photos, stepping out of frame between each. Their average is steadier than any single one.`
+              : `Photo ${done} is measured. Step out of frame, come back in, then take the next one.`}
+          </p>
+          <div className="mt-6 max-w-md">
+            <PhotoCount done={done} />
+          </div>
+
+          <Viewfinder
+            active={dragging}
+            className={`mt-8 max-w-md rounded-md p-7 transition-colors duration-300 sm:p-9 ${dragging ? 'bg-raised' : 'bg-surface'}`}
+          >
+            <div
+              onDragEnter={() => setDragging(true)}
+              onDragOver={(event) => event.preventDefault()}
+              onDragLeave={(event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && setDragging(false)}
+              onDrop={onDrop}
+              className="space-y-3"
+            >
+              <Button type="button" onClick={onOpenCamera} className="w-full">
+                <Camera aria-hidden className="size-5" strokeWidth={2} />
+                Open camera
+              </Button>
+              <label
+                className={`${buttonClass('secondary', 'w-full cursor-pointer')} has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-focus-visible:outline-accent`}
+              >
+                <ImageUp aria-hidden className="size-5" strokeWidth={1.75} />
+                Choose a photo
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0]
+                    event.target.value = '' // so choosing the same file again still fires
+                    void onFile(file)
+                  }}
+                  className="sr-only"
+                />
+              </label>
+              <p className="pt-1 text-center text-sm text-faint" aria-live="polite">
+                {dragging ? 'Drop it to measure it here' : <span className="hidden lg:inline">or drop a front photo here</span>}
+              </p>
+            </div>
+          </Viewfinder>
+
           {phase.problem && (
-            <div className="mt-6">
+            <div className="mt-5 max-w-md">
               <Notice tone="error">{PROBLEM_MESSAGE[phase.problem]}</Notice>
             </div>
           )}
-          <div className="mt-6 space-y-3">
-            <Button type="button" onClick={onOpenCamera}>
-              Open camera
+          <p className="mt-5 max-w-md text-sm leading-relaxed text-faint">Photos are measured on this device and never uploaded.</p>
+          {done > 0 && (
+            <Button type="button" variant="quiet" onClick={onStartOver} className="mt-3 -ml-5">
+              Start over
             </Button>
-            <label className="block w-full cursor-pointer rounded-md border border-graphite-700 px-4 py-2.5 text-center text-sm font-semibold text-graphite-100 transition-colors hover:border-graphite-500 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-signal">
-              Upload a photo instead
-              <input type="file" accept="image/*" onChange={onUpload} className="sr-only" />
-            </label>
-          </div>
-          <p className="mt-4 flex items-center justify-center gap-1.5 text-xs text-graphite-500">
-            <Lock aria-hidden className="size-3.5" />
-            Your photo stays on this device
-          </p>
-          <div className="mt-6 flex items-center justify-between">
-            <Link to="/history" className="text-sm text-graphite-300 hover:text-graphite-100">
-              Back to history
-            </Link>
-            {done > 0 && (
-              <button type="button" onClick={onStartOver} className="text-sm text-graphite-300 hover:text-graphite-100">
-                Start over
-              </button>
-            )}
-          </div>
-        </Viewfinder>
-      </main>
+          )}
+        </div>
+      </div>
     )
   }
 
   if (phase.kind === 'opening' || phase.kind === 'live' || phase.kind === 'countdown') {
     const counting = phase.kind === 'countdown'
     return (
-      <main className="space-y-4">
-        <Stage aspect={videoAspect} maxHeight={FULL_HEIGHT}>
-          {/* Mirrored like a mirror; the captured photo isn't. */}
-          <video
-            ref={videoRef}
-            autoPlay
-            muted
-            playsInline
-            onLoadedMetadata={(e) => setVideoAspect(e.currentTarget.videoWidth / e.currentTarget.videoHeight)}
-            className="h-full w-full -scale-x-100 object-cover"
-          />
-          {/* Thick, shadowed outline and a big corner number: readable from about 2 m away. */}
-          <BodyOutline
-            lineWidth={counting ? 1.6 : 1.2}
-            className={`drop-shadow-[0_0_3px_rgb(0_0_0_/_0.8)] ${counting ? 'text-signal' : 'text-graphite-100'}`}
-          />
-          {phase.kind === 'opening' && <Overlay>Starting camera…</Overlay>}
-          {counting && (
-            <span
-              aria-live="assertive"
-              className="absolute right-4 top-2 font-mono text-[20dvh] font-medium leading-none text-signal drop-shadow-[0_2px_6px_rgb(0_0_0_/_0.8)]"
-            >
-              {phase.secondsLeft}
-            </span>
-          )}
-        </Stage>
-        {!counting && (
-          <p className="flex items-center justify-center gap-1.5 text-sm text-graphite-300">
-            <Timer aria-hidden className="size-4 text-signal" strokeWidth={1.75} />
-            Tap Start, then step back · 10 s
+      <StageLayout
+        picture={
+          <Stage aspect={videoAspect}>
+            {/* Mirrored like a mirror; the captured photo isn't. */}
+            <video
+              ref={videoRef}
+              autoPlay
+              muted
+              playsInline
+              onLoadedMetadata={(e) => setVideoAspect(e.currentTarget.videoWidth / e.currentTarget.videoHeight)}
+              className="h-full w-full -scale-x-100 object-cover"
+            />
+            {/* Thick, shadowed outline and a big corner number: readable from about 2 m away. */}
+            <BodyOutline
+              lineWidth={counting ? 1.6 : 1.2}
+              className={`drop-shadow-[0_0_3px_rgb(0_0_0_/_0.8)] transition-colors duration-500 ${counting ? 'text-accent' : 'text-ink'}`}
+            />
+            {phase.kind === 'opening' && <Overlay>Starting camera…</Overlay>}
+            {counting && (
+              <>
+                <span
+                  key={phase.secondsLeft}
+                  aria-live="assertive"
+                  className="numeral absolute top-2 right-5 animate-drop text-[20dvh] leading-none font-semibold text-accent drop-shadow-[0_2px_6px_rgb(0_0_0_/_0.8)]"
+                >
+                  {phase.secondsLeft}
+                </span>
+                {/* Time running out, seen from the corner of an eye. */}
+                <span
+                  aria-hidden
+                  className="absolute inset-x-0 bottom-0 h-2.5 origin-left bg-accent"
+                  style={{ animation: `run-down ${COUNTDOWN_SECONDS}s linear both` }}
+                />
+              </>
+            )}
+          </Stage>
+        }
+      >
+        <div className="hidden lg:block">
+          <h1 className="text-2xl">{counting ? 'Get into the outline' : 'Line up with the outline'}</h1>
+          <p className="mt-2 leading-relaxed text-muted">
+            {counting
+              ? 'Hold still when the number runs out. The photo takes itself.'
+              : `Press Start, then step back. You have ${COUNTDOWN_SECONDS} seconds to get into place.`}
           </p>
+        </div>
+        {!counting && (
+          <p className="text-center text-sm text-muted lg:hidden">Tap Start, then step back. You have {COUNTDOWN_SECONDS} seconds.</p>
         )}
-        {counting ? (
-          <Button type="button" variant="ghost" onClick={onCancel}>
-            Cancel
-          </Button>
-        ) : (
-          <div className="grid grid-cols-2 gap-3">
-            <Button type="button" variant="ghost" onClick={onCancel}>
-              Back
+        <div className="mt-4 lg:mt-8">
+          {counting ? (
+            <Button type="button" variant="secondary" onClick={onCancel} className="w-full">
+              Cancel
             </Button>
-            <Button type="button" onClick={onStart} disabled={phase.kind === 'opening'}>
-              Start
-            </Button>
-          </div>
-        )}
-      </main>
+          ) : (
+            <div className="grid grid-cols-2 gap-3">
+              <Button type="button" variant="secondary" onClick={onCancel}>
+                Back
+              </Button>
+              <Button type="button" onClick={onStart} disabled={phase.kind === 'opening'}>
+                Start
+              </Button>
+            </div>
+          )}
+        </div>
+      </StageLayout>
     )
   }
 
   if (phase.kind === 'review') {
     return (
-      <main className="space-y-4">
-        <Stage aspect={phase.photo.width / phase.photo.height} maxHeight={FULL_HEIGHT}>
-          <PhotoView photo={phase.photo} />
-          <BodyOutline className="text-signal/80" />
-        </Stage>
-        <ul aria-label="Check your photo" className="flex flex-wrap justify-center gap-2">
+      <StageLayout
+        picture={
+          <Stage aspect={phase.photo.width / phase.photo.height}>
+            <PhotoView photo={phase.photo} />
+            <BodyOutline className="text-accent/80" />
+            {phase.source === 'camera' && <span aria-hidden className="pointer-events-none absolute inset-0 animate-flash bg-white" />}
+          </Stage>
+        }
+      >
+        <h1 className="hidden text-2xl lg:block">Does this one work?</h1>
+        <ul aria-label="Check your photo" className="flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm lg:mt-5 lg:flex-col lg:gap-4 lg:text-base">
           {REVIEW_CHECKS.map(({ icon: Icon, text }) => (
-            <li
-              key={text}
-              className="inline-flex items-center gap-1.5 rounded-full border border-graphite-700 px-3 py-1 text-xs text-graphite-100"
-            >
-              <Icon aria-hidden className="size-3.5 text-signal" strokeWidth={1.75} />
+            <li key={text} className="flex items-center gap-2 lg:gap-3">
+              <Icon aria-hidden className="size-4 shrink-0 text-accent lg:size-5" strokeWidth={1.75} />
               {text}
             </li>
           ))}
         </ul>
-        <div className="grid grid-cols-2 gap-3">
-          <Button type="button" variant="ghost" onClick={onRetake}>
+        <div className="mt-5 grid grid-cols-2 gap-3 lg:mt-8">
+          <Button type="button" variant="secondary" onClick={onRetake}>
             Retake
           </Button>
           <Button type="button" onClick={() => dispatch({ type: 'use' })}>
-            Use photo
+            Measure it
           </Button>
         </div>
-      </main>
+      </StageLayout>
     )
   }
 
   // ready: measure the photo on this device, then use or retake it.
   return (
-    <MeasureStep
-      photo={phase.photo}
-      photoNumber={accepted.length + 1}
-      onRetake={() => dispatch({ type: 'restart' })}
-      onUse={onUsePhoto}
-    />
+    <MeasureStep photo={phase.photo} photoNumber={done + 1} onRetake={() => dispatch({ type: 'restart' })} onUse={onUsePhoto} />
   )
 }

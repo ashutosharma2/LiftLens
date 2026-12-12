@@ -103,179 +103,149 @@ const BACK_ORDER: BackRegionId[] = ['calves', 'hamstrings', 'glutes', 'backArms'
 
 interface FigureProps<Id extends RegionId> {
   label: string
-  caption?: string
-  /** Small line under the caption, e.g. why the figure is all grey. */
-  note?: string
   shapes: Record<Id, Shapes>
   order: Id[]
-  selected?: RegionId | null
-  /** Makes each part a button. Without it the figure is a plain picture. */
-  onSelect?: (id: RegionId) => void
+  selected: RegionId | null
+  onSelect: (id: RegionId) => void
   /** Back of the head as plain outline, since the back figure has no head part. */
   plainHead?: boolean
   /** Dashed lines where the two widths are taken (front only). */
   widthLines?: boolean
-  svgClassName?: string
 }
 
-/** One body figure: dark outline with muscle groups on top, tappable when onSelect is given. */
-function Figure<Id extends RegionId>({
-  label,
-  caption,
-  note,
-  shapes,
-  order,
-  selected = null,
-  onSelect,
-  plainHead,
-  widthLines,
-  svgClassName = 'h-72 w-auto sm:h-80',
-}: FigureProps<Id>) {
+/** One body figure: dark outline with muscle groups on top, each of them a button. */
+function Figure<Id extends RegionId>({ label, shapes, order, selected, onSelect, plainHead, widthLines }: FigureProps<Id>) {
   function onKey(id: RegionId, event: KeyboardEvent) {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault()
-      onSelect?.(id)
+      onSelect(id)
     }
   }
 
   return (
-    <figure className="flex flex-col items-center">
-      <svg viewBox="0 0 200 400" className={svgClassName} role={onSelect ? 'group' : 'img'} aria-label={label}>
-        <g aria-hidden className="pointer-events-none fill-graphite-950">
-          <Pair d={SILHOUETTE} />
-          {plainHead && <path d={HEAD} className="fill-graphite-800" />}
-        </g>
-        {order.map((id) => {
-          const r = region(id)
-          const isSelected = selected === id
-          const paths = (
-            <>
-              {shapes[id].centre?.map((d) => <path key={d} d={d} />)}
-              {shapes[id].side?.map((d) => <Pair key={d} d={d} />)}
-            </>
-          )
-          if (!onSelect) {
-            return (
-              <g key={id} strokeWidth="1.5" strokeLinejoin="round" className={`stroke-graphite-950 ${r.measured ? 'fill-signal/85' : 'fill-graphite-700'}`}>
-                {paths}
-              </g>
-            )
-          }
-          const fill = r.measured
-            ? isSelected ? 'fill-signal' : 'fill-signal/85 hover:fill-signal'
-            : isSelected ? 'fill-graphite-500' : 'fill-graphite-700 hover:fill-graphite-500'
-          return (
-            <g
-              key={id}
-              role="button"
-              tabIndex={0}
-              aria-label={`${r.label}: ${r.measured ? 'measured' : 'not measured'}`}
-              aria-pressed={isSelected}
-              onClick={() => onSelect(id)}
-              onKeyDown={(e) => onKey(id, e)}
-              strokeWidth="1.5"
-              strokeLinejoin="round"
-              className={`cursor-pointer stroke-graphite-950 outline-none transition-colors ${fill} [&:focus-visible>path]:stroke-graphite-100`}
-            >
-              {paths}
-            </g>
-          )
-        })}
-        {widthLines && (
-          <g aria-hidden className="pointer-events-none stroke-graphite-100/60" strokeWidth="1" strokeDasharray="3 3">
-            <line x1="46" x2="154" y1="98" y2="98" />
-            <line x1="71" x2="129" y1="168" y2="168" />
+    <svg viewBox="22 6 156 396" className="h-full w-full" role="group" aria-label={label}>
+      <g aria-hidden className="pointer-events-none fill-raised">
+        <Pair d={SILHOUETTE} />
+        {plainHead && <path d={HEAD} />}
+      </g>
+      {order.map((id) => {
+        const r = region(id)
+        const isSelected = selected === id
+        const fill = r.measured
+          ? isSelected ? 'fill-accent' : 'fill-accent/85 hover:fill-accent'
+          : isSelected ? 'fill-faint' : 'fill-line hover:fill-deep/70'
+        return (
+          <g
+            key={id}
+            role="button"
+            tabIndex={0}
+            aria-label={`${r.label}: ${r.measured ? 'measured' : 'not measured'}`}
+            aria-pressed={isSelected}
+            onClick={() => onSelect(id)}
+            onKeyDown={(e) => onKey(id, e)}
+            strokeWidth="1.5"
+            strokeLinejoin="round"
+            className={`cursor-pointer stroke-ground outline-none transition-[fill] duration-200 ${fill} [&:focus-visible>path]:stroke-ink`}
+          >
+            {shapes[id].centre?.map((d) => <path key={d} d={d} />)}
+            {shapes[id].side?.map((d) => <Pair key={d} d={d} />)}
           </g>
-        )}
-      </svg>
-      {caption && (
-        <figcaption aria-hidden className="mt-2 text-center">
-          <span className="block font-mono text-[11px] uppercase tracking-wider text-graphite-300">{caption}</span>
-          {note && <span className="block text-[11px] text-graphite-500">{note}</span>}
-        </figcaption>
+        )
+      })}
+      {widthLines && (
+        <g aria-hidden className="pointer-events-none stroke-ink" strokeWidth="1" strokeDasharray="4 3">
+          <line x1="46" x2="154" y1="98" y2="98" className="animate-dash" />
+          <line x1="71" x2="129" y1="168" y2="168" className="animate-dash" />
+        </g>
       )}
-    </figure>
+    </svg>
   )
 }
 
-/** The front figure as a plain picture (not tappable), e.g. to show what LiftLens measures before sign-in. */
-export function FrontFigure({ className }: { className?: string }) {
-  return (
-    <Figure
-      label="Body outline with the shoulders and waist highlighted: the two widths LiftLens measures"
-      shapes={FRONT}
-      order={FRONT_ORDER}
-      widthLines
-      svgClassName={className}
-    />
-  )
-}
+const VIEWS = [
+  { id: 'front', label: 'Front' },
+  { id: 'back', label: 'Back' },
+] as const
 
 /**
- * Body map for V1. Front: shoulders and waist (what LiftLens measures) in lime,
- * everything else grey. Back: all grey, because V1 takes a front photo only.
- * Each part is a button; tapping it shows what LiftLens does with that part.
+ * What V1 measures, part by part. Front: shoulders and waist in the accent
+ * colour, everything else grey. Back: all grey, because V1 takes a front photo
+ * only. One large figure at a time; switching views turns the body around.
  */
 export function BodyMap({ ratio }: { ratio: number | null }) {
-  const [selected, setSelected] = useState<RegionId | null>(null)
+  const [view, setView] = useState<'front' | 'back'>('front')
+  const [selected, setSelected] = useState<RegionId | null>('shoulders')
   const chosen = selected ? region(selected) : null
 
+  function onView(next: 'front' | 'back') {
+    setView(next)
+    setSelected(next === 'front' ? 'shoulders' : null)
+  }
+
   return (
-    <div className="grid items-center gap-6 md:grid-cols-[auto_1fr]">
-      <div className="flex justify-center gap-2 sm:gap-6">
-        <Figure
-          label="Front body map"
-          caption="Front"
-          shapes={FRONT}
-          order={FRONT_ORDER}
-          selected={selected}
-          onSelect={setSelected}
-          widthLines
-        />
-        <Figure
-          label="Back body map, front photo only"
-          caption="Back"
-          note="Front photo only"
-          shapes={BACK}
-          order={BACK_ORDER}
-          selected={selected}
-          onSelect={setSelected}
-          plainHead
-        />
+    <div className="grid items-center gap-8 md:grid-cols-[minmax(0,22rem)_1fr] md:gap-14">
+      <div>
+        <div className="mx-auto h-[30rem] w-full max-w-72 perspective-distant sm:h-[34rem]">
+          <div
+            className={`relative h-full w-full transition-transform duration-700 ease-measure transform-3d ${view === 'back' ? 'rotate-y-180' : ''}`}
+          >
+            <div className="absolute inset-0 backface-hidden" inert={view !== 'front'}>
+              <Figure label="Front of the body" shapes={FRONT} order={FRONT_ORDER} selected={selected} onSelect={setSelected} widthLines />
+            </div>
+            <div className="absolute inset-0 rotate-y-180 backface-hidden" inert={view !== 'back'}>
+              <Figure label="Back of the body" shapes={BACK} order={BACK_ORDER} selected={selected} onSelect={setSelected} plainHead />
+            </div>
+          </div>
+        </div>
       </div>
 
       <div>
-        <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-graphite-300">
-          <span className="flex items-center gap-2">
-            <span className="size-2.5 rounded-full bg-signal" /> Measured
-          </span>
-          <span className="flex items-center gap-2">
-            <span className="size-2.5 rounded-full bg-graphite-700" /> Not measured
-          </span>
+        <div role="group" aria-label="View" className="relative inline-grid grid-cols-2 rounded-[10px] border border-line bg-surface p-1">
+          <span
+            aria-hidden
+            className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-md bg-raised transition-transform duration-300 ease-measure ${view === 'back' ? 'translate-x-full' : ''}`}
+          />
+          {VIEWS.map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={view === id}
+              onClick={() => onView(id)}
+              className={`relative min-h-9 rounded-md px-6 text-sm font-medium transition-colors ${view === id ? 'text-ink' : 'text-muted hover:text-ink'}`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
 
-        <div aria-live="polite" className="mt-4 min-h-28 rounded-md border border-graphite-800 bg-graphite-950 p-4">
-          {!chosen && <p className="text-sm text-graphite-300">Tap a part of the body to see what LiftLens measures.</p>}
-          {chosen && (
-            <>
-              <p className="font-mono text-xs uppercase tracking-wider text-graphite-300">{chosen.label}</p>
-              {chosen.measured && (
-                <p className="mt-1 font-mono text-2xl font-medium text-signal">
-                  {ratio !== null ? ratio.toFixed(2) : '—'}
-                  <span className="ml-2 font-sans text-xs font-normal text-graphite-300">shoulder-to-waist</span>
+        <div aria-live="polite" className="mt-6 min-h-40 max-w-md">
+          {chosen ? (
+            <div key={chosen.id} className="animate-appear">
+              <h3 className="text-xl">{chosen.label}</h3>
+              {chosen.measured && ratio !== null && (
+                <p className="mt-2 text-sm text-muted">
+                  <span className="numeral text-3xl font-semibold text-accent">{ratio.toFixed(2)}</span> shoulder to waist
                 </p>
               )}
-              <p className="mt-1 text-sm leading-relaxed text-graphite-100">{chosen.detail}</p>
-              {chosen.measured && ratio === null && (
-                <p className="mt-1 text-sm text-graphite-300">Take your first check-in to get your ratio.</p>
-              )}
-            </>
+              <p className="mt-2 leading-relaxed text-muted">{chosen.detail}</p>
+            </div>
+          ) : (
+            <p className="leading-relaxed text-muted">
+              {view === 'back'
+                ? "LiftLens takes a front photo only, so nothing here is measured yet. Tap a muscle to see its name."
+                : 'Tap a part of the body to see what LiftLens does with it.'}
+            </p>
           )}
         </div>
 
-        <p className="mt-3 text-xs leading-relaxed text-graphite-500">
-          LiftLens V1 measures your shoulder-to-waist ratio from a front photo. Other muscle groups aren't rated.
-        </p>
+        <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted">
+          <li className="flex items-center gap-2">
+            <span aria-hidden className="h-[3px] w-5 rounded-full bg-accent" /> Measured
+          </li>
+          <li className="flex items-center gap-2">
+            <span aria-hidden className="h-[3px] w-5 rounded-full bg-faint" /> Not measured
+          </li>
+        </ul>
       </div>
     </div>
   )
