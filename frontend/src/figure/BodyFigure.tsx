@@ -30,13 +30,20 @@ const VIEWS = [
 ] as const
 
 interface Props {
-  /** Percent change of the ratio since the baseline. His shoulders change by the same percentage. */
+  /** How much wider his shoulders are drawn than normal, in percent. His waist never changes. */
   change: number
-  selected: RegionId | null
-  onSelect: (id: RegionId) => void
-  /** Whether his front is showing; reported as he turns. */
-  front: boolean
-  onFront: (front: boolean) => void
+  /** The muscle group to pick out. Without onSelect, tapping him does nothing. */
+  selected?: RegionId | null
+  onSelect?: (id: RegionId) => void
+  /** Whether his front is showing; reported as he turns. With onFront he gets Front and Back buttons. */
+  front?: boolean
+  onFront?: (front: boolean) => void
+  /** How quickly his delts follow a new change, in milliseconds. */
+  growMs?: number
+  /** Fetch the pictures of the whole turn only once someone reaches for him. */
+  lazyTurn?: boolean
+  /** Sets his height; the width follows. */
+  className?: string
   /** The pictures or WebGL aren't available. */
   onFail: () => void
 }
@@ -48,27 +55,38 @@ interface Props {
  * lines open, and his delts grow to this check-in's size; after that he only
  * moves when he's touched.
  */
-export function BodyFigure({ change, selected, onSelect, front, onFront, onFail }: Props) {
+export function BodyFigure({
+  change,
+  selected = null,
+  onSelect,
+  front = true,
+  onFront,
+  growMs = 320,
+  lazyTurn = false,
+  className = 'h-[30rem] sm:h-[36rem]',
+  onFail,
+}: Props) {
   const stageRef = useRef<HTMLDivElement>(null)
   const shoulderRef = useRef<SVGPathElement>(null)
   const shoulderLabelRef = useRef<SVGTextElement>(null)
   const linesRef = useRef<SVGGElement>(null)
   const waistRef = useRef<SVGPathElement>(null)
-  const propsRef = useRef({ change, selected })
+  const propsRef = useRef({ change, selected, growMs })
   // Set by the drawing effect, for the controls outside it.
-  const figureRef = useRef({ wake: () => {}, turn: (_angle: number) => {} })
+  const figureRef = useRef({ wake: () => {}, turn: (_angle: number) => {}, faceUs: () => {} })
   const tappedRef = useRef(false)
-  const select = useEffectEvent(onSelect)
-  const turned = useEffectEvent(onFront)
+  const select = useEffectEvent((id: RegionId) => onSelect?.(id))
+  const turned = useEffectEvent((isFront: boolean) => onFront?.(isFront))
   const fail = useEffectEvent(onFail)
 
   useEffect(() => {
-    propsRef.current = { change, selected }
+    if (propsRef.current.change !== change) figureRef.current.faceUs()
+    propsRef.current = { change, selected, growMs }
     // A muscle chosen from the list may be on the far side; one tapped on the figure is already in view.
     if (selected && !tappedRef.current) figureRef.current.turn(region(selected).view === 'back' ? 180 : 0)
     tappedRef.current = false
     figureRef.current.wake()
-  }, [change, selected])
+  }, [change, selected, growMs])
 
   useEffect(() => {
     const stage = stageRef.current
@@ -140,7 +158,7 @@ export function BodyFigure({ change, selected, onSelect, front, onFront, onFail 
       }
       const target = deltSize(propsRef.current.change)
       if (arrived && opened === 1 && look.size !== target) {
-        look.size += (target - look.size) * step(320)
+        look.size += (target - look.size) * step(propsRef.current.growMs)
         if (Math.abs(target - look.size) < 0.002) look.size = target
         else moving = true
       }
@@ -191,7 +209,18 @@ export function BodyFigure({ change, selected, onSelect, front, onFront, onFail 
       loadFrame(frameAt(goal)).then(wake, () => {})
       wake()
     }
-    figureRef.current = { wake, turn }
+    /** From the side the delts hide how wide they are, so a new width turns him back to the front. */
+    function faceUs() {
+      if (Math.abs(facing(angle)) < 0.6) turn(0)
+    }
+    figureRef.current = { wake, turn, faceUs }
+
+    let wantedAll = false
+    function wantAll() {
+      if (wantedAll) return
+      wantedAll = true
+      void loadAll(frameAt(angle))
+    }
 
     // The pictures are fetched as the figure comes near the screen, and he starts once he's on it.
     const near = new IntersectionObserver(
@@ -199,14 +228,14 @@ export function BodyFigure({ change, selected, onSelect, front, onFront, onFail 
         if (!entry.isIntersecting) return
         near.disconnect()
         const first = still ? [0] : Array.from({ length: 7 }, (_, i) => (FRAMES - i) % FRAMES)
-        Promise.all(first.map(loadFrame)).then(
-          () => {
-            ready = true
-            wake()
-            void loadAll(0)
-          },
-          () => !gone && fail(),
-        )
+        // Only the front has to arrive. Any other angle that doesn't is covered by its neighbour.
+        Promise.allSettled(first.map(loadFrame)).then(([facingUs]) => {
+          if (gone) return
+          if (facingUs.status === 'rejected') return fail()
+          ready = true
+          wake()
+          if (!lazyTurn) wantAll()
+        })
       },
       { rootMargin: '400px' },
     )
@@ -268,6 +297,8 @@ export function BodyFigure({ change, selected, onSelect, front, onFront, onFail 
       turn(to)
     }
     const lost = () => fail()
+    stage.addEventListener('pointerenter', wantAll)
+    stage.addEventListener('focus', wantAll)
     stage.addEventListener('pointerdown', onDown)
     stage.addEventListener('pointermove', onMove)
     stage.addEventListener('pointerup', onUp)
@@ -280,6 +311,8 @@ export function BodyFigure({ change, selected, onSelect, front, onFront, onFail 
       cancelAnimationFrame(frame)
       near.disconnect()
       onScreen.disconnect()
+      stage.removeEventListener('pointerenter', wantAll)
+      stage.removeEventListener('focus', wantAll)
       stage.removeEventListener('pointerdown', onDown)
       stage.removeEventListener('pointermove', onMove)
       stage.removeEventListener('pointerup', onUp)
@@ -289,10 +322,10 @@ export function BodyFigure({ change, selected, onSelect, front, onFront, onFail 
       canvas.getContext('webgl')?.getExtension('WEBGL_lose_context')?.loseContext()
       canvas.remove()
     }
-  }, [])
+  }, [lazyTurn])
 
   return (
-    <div className="flex flex-col items-center gap-5">
+    <>
       <div
         ref={stageRef}
         role="slider"
@@ -301,7 +334,7 @@ export function BodyFigure({ change, selected, onSelect, front, onFront, onFail 
         aria-valuemin={0}
         aria-valuemax={359}
         aria-valuenow={0}
-        className="relative h-[30rem] cursor-grab touch-pan-y select-none active:cursor-grabbing sm:h-[36rem]"
+        className={`relative cursor-grab touch-pan-y select-none active:cursor-grabbing ${className}`}
         style={{ aspectRatio: `${WIDTH} / ${HEIGHT}` }}
       >
         <svg aria-hidden viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="pointer-events-none absolute inset-0 h-full w-full overflow-visible">
@@ -322,26 +355,28 @@ export function BodyFigure({ change, selected, onSelect, front, onFront, onFail 
         </svg>
       </div>
 
-      <div role="group" aria-label="View" className="relative grid grid-cols-2 rounded-[10px] border border-line bg-surface p-1">
-        <span
-          aria-hidden
-          className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-md bg-raised transition-transform duration-300 ease-measure ${front ? '' : 'translate-x-full'}`}
-        />
-        {VIEWS.map(({ angle, label }) => {
-          const shown = front === (angle === 0)
-          return (
-            <button
-              key={label}
-              type="button"
-              aria-pressed={shown}
-              onClick={() => figureRef.current.turn(angle)}
-              className={`relative min-h-10 rounded-md px-7 text-sm font-medium transition-colors ${shown ? 'text-ink' : 'text-muted hover:text-ink'}`}
-            >
-              {label}
-            </button>
-          )
-        })}
-      </div>
-    </div>
+      {onFront && (
+        <div role="group" aria-label="View" className="relative grid grid-cols-2 rounded-[10px] border border-line bg-surface p-1">
+          <span
+            aria-hidden
+            className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-md bg-raised transition-transform duration-300 ease-measure ${front ? '' : 'translate-x-full'}`}
+          />
+          {VIEWS.map(({ angle, label }) => {
+            const shown = front === (angle === 0)
+            return (
+              <button
+                key={label}
+                type="button"
+                aria-pressed={shown}
+                onClick={() => figureRef.current.turn(angle)}
+                className={`relative min-h-10 rounded-md px-7 text-sm font-medium transition-colors ${shown ? 'text-ink' : 'text-muted hover:text-ink'}`}
+              >
+                {label}
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </>
   )
 }
