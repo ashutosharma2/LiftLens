@@ -137,7 +137,7 @@ function Found({ history, item }: { history: History; item: HistoryItem }) {
         <h2 className="pt-10 text-xl">What was measured</h2>
         <p className="mt-1.5 max-w-xl leading-relaxed text-muted">Two widths, averaged over three front photos. Nothing else is scored.</p>
         <div className="mt-8">
-          <BodyMap ratio={item.shoulderToWaist} />
+          <BodyMap ratio={item.shoulderToWaist} score={item.score} />
         </div>
       </section>
 

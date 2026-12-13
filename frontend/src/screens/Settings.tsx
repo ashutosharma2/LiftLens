@@ -11,7 +11,7 @@ import { motionSettingOn, setMotionSetting, systemReducesMotion } from '../ui/mo
 
 type Result = { tone: 'info' | 'error'; text: string } | null
 
-/** Profile, password, motion, privacy, data and signing out. */
+/** Profile, password, motion, privacy, data, signing out and credits. */
 export function Settings() {
   return (
     <>
@@ -34,6 +34,9 @@ export function Settings() {
       </Section>
       <Section title="Sign out" text="Sign out everywhere if you've used LiftLens on a device you no longer have.">
         <SignOut />
+      </Section>
+      <Section title="Credits" text="Other people's work in LiftLens.">
+        <Credits />
       </Section>
     </>
   )
@@ -258,5 +261,28 @@ function SignOut() {
         </div>
       )}
     </>
+  )
+}
+
+/** The figure's licence (CC BY 4.0) asks for this credit wherever it's used. */
+function Credits() {
+  const link = 'text-ink underline decoration-deep underline-offset-4 transition-colors hover:decoration-accent'
+  return (
+    <p className="leading-relaxed text-muted">
+      The muscles on the body map are adapted from{' '}
+      <a href="https://github.com/robin38n/human-muscle-rig" className={link}>
+        human-muscle-rig
+      </a>{' '}
+      © 2026 Robin Neubauer, licensed under{' '}
+      <a href="https://creativecommons.org/licenses/by/4.0/" className={link}>
+        CC BY 4.0
+      </a>
+      . That work is adapted from{' '}
+      <a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/" className={link}>
+        BodyParts3D
+      </a>
+      , © The Database Center for Life Science, licensed under CC Attribution 4.0 International. For LiftLens they were reposed, reshaped and
+      resculpted. The head was made with MakeHuman (CC0).
+    </p>
   )
 }

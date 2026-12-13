@@ -223,7 +223,9 @@ It is not a workout tracker, a form checker or a calorie app.
 
 **Character:** a precise measuring instrument that happens to be about a body. Dark, calm, technical and athletic. Big numbers, thin lines, a lot of open space. It should feel closer to a lab readout than to a gym poster.
 
-**The signature element** is a human figure made only of horizontal scan lines, from the head to mid-thigh. The shoulder row is drawn exactly as many times wider than the waist row as the user's score, so the score draws the body. Those two rows are straight, bright and capped with small vertical ticks like calipers. Every other row is dimmer and sags slightly, like a ring around a torso. There is one figure per screen at most, and it is the boldest thing on the page.
+**The signature element** is a human figure made only of horizontal scan lines, from the head to mid-thigh. The shoulder row is drawn exactly as many times wider than the waist row as the user's score, so the score draws the body. Those two rows are straight, bright and capped with small vertical ticks like calipers. Every other row is dimmer and sags slightly, like a ring around a torso. There is one scan figure per screen at most, and it is the boldest thing on the page.
+
+**The second figure** is a realistic anatomical body, used only for the body map on the report. It is an example, never the user: it shows where the two widths are taken and which muscles aren't measured. The scan figure shows the score; the anatomical one explains it.
 
 ### What the product can and can't show
 
@@ -242,9 +244,9 @@ It has no body-fat estimate, muscle scores, symmetry score, points out of 100, w
 1. **Sign in and sign up.** Form on one side. On the other, the headline "Track your shape, not just your weight.", three short facts, and the figure with a "Try a ratio" slider that reshapes it.
 2. **Overview.** Greeting, the latest ratio as a huge numeral, its explanation, the change gauge, and the figure at full height on the right. Below: trend chart and recent check-ins.
 3. **Check-in.** Setup tips and a capture panel, live camera with a body outline and a 10-second countdown, photo review, on-device measuring, then the three photos averaged into one number before saving.
-4. **Check-in report.** One check-in in full: the ratio, both changes on gauges, what was measured on a front and back body map, the formula with its inputs, and how certain it is.
+4. **Check-in report.** One check-in in full: the ratio, both changes on gauges, what was measured on an anatomical figure that turns, the formula with its inputs, and how certain it is.
 5. **Progress.** A large trend chart, a comparison of any two check-ins with both bodies overlaid, and every check-in in a list.
-6. **Settings.** Name, password, animations on or off, privacy, data download and sign out, as plain rows divided by hairlines.
+6. **Settings.** Name, password, animations on or off, privacy, data download, sign out and credits, as plain rows divided by hairlines.
 
 ## Colors
 
@@ -300,6 +302,7 @@ There are no drop shadows, blurred glass panels or gradient backgrounds. Depth c
 Everything moves the way a measurement does: it draws, opens, rolls or settles. Nothing fades and slides up.
 
 - **Figure:** scans in from head to thigh, then the two calipers open from the centre outwards. At rest it breathes slightly and turns towards the pointer. Between check-ins it morphs.
+- **Body map:** the body turns to face the front, the two lines open from the middle, then its side delts grow or shrink to this check-in's size. After that it only moves when it's dragged, tapped or turned with the buttons.
 - **Score:** digits roll to their value like a counter.
 - **Gauge:** the needle swings out from zero and settles with a small overshoot.
 - **Charts and hairlines:** draw from left to right.
@@ -325,7 +328,7 @@ One entrance sequence per page. Every animation has a still version for people w
 - **Change gauge:** a horizontal ruler with small ticks, centred on no change. A shaded band in the middle shows the ±6.2% noise. A vertical needle marks the change, with its value above. The needle is ink inside the band and mint outside it.
 - **Trend chart:** one mint line with a point per check-in, a dashed baseline and the shaded noise band. The axis always shows the whole band, so small wobbles look small. Moving along it selects the nearest check-in.
 - **Check-in row:** the two-line glyph, the ratio, the date with its status, the percent change and a chevron. Rows are divided by hairlines and link to the report.
-- **Body map:** one large anatomical figure that turns between front and back. Shoulders and waist are mint; every other muscle is grey and labelled as not measured.
+- **Body map:** one large anatomical figure with visible muscle fibres and grey shorts. Drag to turn it, or use Front and Back. Shoulders and waist are mint with an ink line across each width; every other muscle is grey. A chosen muscle turns pale while the rest of the body dims, and the text says whether it's measured. From behind nothing is mint, because there is only a front photo. Its shoulders are as many percent wider or narrower than normal as the ratio is above or below the baseline. The text says it's an example body.
 - **Capture panel:** the corner brackets around "Open camera" and "Choose a photo". The brackets close in when a photo is dragged over it.
 - **Buttons:** primary (mint, one per view), secondary (surface with a border) and quiet (text only). All are 44px tall.
 - **Inputs:** label above, surface fill, 1px border. A mint line grows along the bottom edge on focus.

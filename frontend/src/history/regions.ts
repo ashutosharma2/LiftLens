@@ -1,37 +1,36 @@
-// What the body map shows for each part of the body. When a later version
-// measures more parts, this list is the one place to change.
+// What the body map says about each muscle group. When a later version
+// measures more of them, this list is the one place to change.
 
-export type FrontRegionId = 'head' | 'shoulders' | 'chest' | 'arms' | 'waist' | 'hips' | 'legs'
-export type BackRegionId =
-  | 'upperBack'
+export type RegionId =
+  | 'shoulders'
+  | 'waist'
+  | 'chest'
+  | 'abs'
+  | 'arms'
+  | 'quads'
+  | 'back'
   | 'rearShoulders'
-  | 'backArms'
-  | 'lats'
-  | 'lowerBack'
-  | 'glutes'
   | 'hamstrings'
   | 'calves'
-export type RegionId = FrontRegionId | BackRegionId
 
 export interface Region {
   id: RegionId
-  /** Which figure the part is drawn on. */
+  /** The side of the body it's seen from; choosing it turns the figure that way. */
   view: 'front' | 'back'
   label: string
   measured: boolean
-  /** What LiftLens does with this part, shown when it's tapped. */
+  /** What LiftLens does with this part, shown when it's chosen. */
   detail: string
 }
 
 const NOT_MEASURED = 'Not measured in V1. LiftLens V1 measures only your shoulders and waist.'
 const BACK_NOT_MEASURED = "Not measured. LiftLens V1 takes a front photo only, so it can't see your back."
 
-function back(id: BackRegionId, label: string): Region {
-  return { id, view: 'back', label, measured: false, detail: BACK_NOT_MEASURED }
+function unmeasured(id: RegionId, label: string, view: 'front' | 'back'): Region {
+  return { id, view, label, measured: false, detail: view === 'back' ? BACK_NOT_MEASURED : NOT_MEASURED }
 }
 
 export const REGIONS: Region[] = [
-  { id: 'head', view: 'front', label: 'Head and neck', measured: false, detail: NOT_MEASURED },
   {
     id: 'shoulders',
     view: 'front',
@@ -39,8 +38,6 @@ export const REGIONS: Region[] = [
     measured: true,
     detail: 'Measured edge to edge across the outside of your shoulders. It is the top half of your ratio.',
   },
-  { id: 'chest', view: 'front', label: 'Chest', measured: false, detail: NOT_MEASURED },
-  { id: 'arms', view: 'front', label: 'Arms', measured: false, detail: NOT_MEASURED },
   {
     id: 'waist',
     view: 'front',
@@ -48,16 +45,14 @@ export const REGIONS: Region[] = [
     measured: true,
     detail: 'Measured edge to edge, 65% of the way down from your shoulders to your hips. It is the bottom half of your ratio.',
   },
-  { id: 'hips', view: 'front', label: 'Hips', measured: false, detail: NOT_MEASURED },
-  { id: 'legs', view: 'front', label: 'Legs', measured: false, detail: NOT_MEASURED },
-  back('upperBack', 'Upper back'),
-  back('rearShoulders', 'Rear shoulders'),
-  back('backArms', 'Triceps and forearms'),
-  back('lats', 'Lats'),
-  back('lowerBack', 'Lower back'),
-  back('glutes', 'Glutes'),
-  back('hamstrings', 'Hamstrings'),
-  back('calves', 'Calves'),
+  unmeasured('chest', 'Chest', 'front'),
+  unmeasured('abs', 'Abs', 'front'),
+  unmeasured('arms', 'Arms', 'front'),
+  unmeasured('quads', 'Quads', 'front'),
+  unmeasured('back', 'Back muscles', 'back'),
+  unmeasured('rearShoulders', 'Rear shoulders', 'back'),
+  unmeasured('hamstrings', 'Hamstrings', 'back'),
+  unmeasured('calves', 'Calves', 'back'),
 ]
 
 export function region(id: RegionId): Region {
