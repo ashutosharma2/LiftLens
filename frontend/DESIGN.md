@@ -225,7 +225,7 @@ It is not a workout tracker, a form checker or a calorie app.
 
 **The signature element** is a human figure made only of horizontal scan lines, from the head to mid-thigh. The shoulder row is drawn exactly as many times wider than the waist row as the user's score, so the score draws the body. Those two rows are straight, bright and capped with small vertical ticks like calipers. Every other row is dimmer and sags slightly, like a ring around a torso. There is one scan figure per screen at most, and it is the boldest thing on the page.
 
-**The second figure** is a realistic anatomical body, used only for the body map on the report. It is an example, never the user: it shows where the two widths are taken and which muscles aren't measured. The scan figure shows the score; the anatomical one explains it.
+**The second figure** is a realistic anatomical body, used on the signed-out pages and for the body map on the report. It is an example, never the user: it shows where the two widths are taken and which muscles aren't measured. The scan figure shows the user's score; the anatomical one explains what a score is.
 
 ### What the product can and can't show
 
@@ -241,7 +241,7 @@ It has no body-fat estimate, muscle scores, symmetry score, points out of 100, w
 
 ### Screens
 
-1. **Sign in and sign up.** Form on one side. On the other, the headline "Track your shape, not just your weight.", three short facts, and the figure with a "Try a ratio" slider that reshapes it.
+1. **Sign in and sign up.** Form on one side. On the other, the headline "Track your shape, not just your weight.", three short facts, and the anatomical figure with a "Try a ratio" slider. Its side delts grow and shrink to match the number, from 1.75 to 2.30, and its waist stays put. It runs through a few examples until someone takes over. Phones show it from the thighs up. A short credit for the muscle model sits under it, because visitors can't open Settings.
 2. **Overview.** Greeting, the latest ratio as a huge numeral, its explanation, the change gauge, and the figure at full height on the right. Below: trend chart and recent check-ins.
 3. **Check-in.** Setup tips and a capture panel, live camera with a body outline and a 10-second countdown, photo review, on-device measuring, then the three photos averaged into one number before saving.
 4. **Check-in report.** One check-in in full: the ratio, both changes on gauges, what was measured on an anatomical figure that turns, the formula with its inputs, and how certain it is.

@@ -47,7 +47,7 @@ export function BodyMap({ ratio, score }: { ratio: number; score: Score }) {
         )}
       </div>
 
-      <div className="md:col-start-1 md:row-span-2 md:row-start-1">
+      <div className="flex flex-col items-center gap-5 md:col-start-1 md:row-span-2 md:row-start-1">
         {failed ? (
           <p className="rounded-[10px] bg-surface px-5 py-8 leading-relaxed text-muted">
             The figure couldn't be drawn. Your numbers aren't affected. Reload the page to try again.

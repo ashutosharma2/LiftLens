@@ -17,7 +17,7 @@ npm run build   # type-check and production build
 `src/figure/` holds the two bodies:
 
 - `ScanFigure.tsx` draws a body from the ratio, row by row. It's the app's signature.
-- `BodyFigure.tsx` is the anatomical figure on the body map. `frames/` holds its pictures, `body.json` the numbers made with them, `bodyModel.ts` the maths and `bodyRenderer.ts` the WebGL drawing ([ADR-012](../docs/adr/012-anatomical-body-map.md)).
+- `BodyFigure.tsx` is the anatomical figure on the sign-in pages and the body map. `frames/` holds its pictures, `body.json` the numbers made with them, `bodyModel.ts` the maths and `bodyRenderer.ts` the WebGL drawing ([ADR-012](../docs/adr/012-anatomical-body-map.md)).
 
 `preview.html` runs the real screens with sample check-ins, in development only: `/preview.html?data=full#/check-ins/11`.
 

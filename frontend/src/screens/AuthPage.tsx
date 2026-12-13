@@ -1,4 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { BodyFigure } from '../figure/BodyFigure'
+import { changeFor, MAX_RATIO, MIN_RATIO } from '../figure/bodyModel'
 import { ScanFigure } from '../figure/ScanFigure'
 import { Wordmark } from '../ui/kit'
 import { motionEnabled } from '../ui/motion'
@@ -12,11 +14,29 @@ const POINTS = [
   { title: 'Private by design', text: 'Photos are measured on your device and never uploaded. Only the numbers are saved.' },
 ]
 
-const EXAMPLES = [1.48, 1.74, 1.6, 1.88]
-const MIN = 1.2
-const MAX = 2.1
+// Ratios of the figure itself, so the number is always the one that's drawn.
+const EXAMPLES = [2, 2.24, 1.8, 2.12]
+const MIN = +MIN_RATIO.toFixed(2)
+const MAX = +MAX_RATIO.toFixed(2)
 
-/** A body anyone can reshape: the quickest way to see what the score means. */
+/** The example body, or the one drawn from lines where the pictures or WebGL aren't available. */
+function ExampleBody({ ratio, growMs }: { ratio: number; growMs?: number }) {
+  const [failed, setFailed] = useState(false)
+  if (failed) {
+    return <ScanFigure ratio={ratio} labels label={`An example body with shoulders ${ratio.toFixed(2)} times as wide as the waist`} />
+  }
+  return (
+    <BodyFigure
+      change={changeFor(ratio)}
+      growMs={growMs}
+      lazyTurn
+      className="h-[34rem] shrink-0 max-[22.5rem]:-translate-x-5 lg:h-full lg:max-h-[40rem]"
+      onFail={() => setFailed(true)}
+    />
+  )
+}
+
+/** A body anyone can reshape: the side delts grow with the ratio, which is the quickest way to see what the score means. */
 function TryIt() {
   const [ratio, setRatio] = useState(EXAMPLES[0])
   const [touched, setTouched] = useState(false)
@@ -34,8 +54,13 @@ function TryIt() {
 
   return (
     <>
-      <div className="h-[24rem] lg:h-full lg:min-h-0 lg:flex-1">
-        <ScanFigure ratio={ratio} labels label={`An example body with shoulders ${ratio.toFixed(2)} times as wide as the waist`} />
+      {/* On phones he's cut at the thighs, so the shoulders have the room. Turning him stops the examples too. */}
+      <div
+        onPointerDown={() => setTouched(true)}
+        onKeyDown={() => setTouched(true)}
+        className="-mx-5 flex h-[24rem] justify-center overflow-hidden mask-b-from-80% sm:mx-0 lg:h-full lg:min-h-0 lg:flex-1 lg:items-center lg:overflow-visible lg:mask-none"
+      >
+        <ExampleBody ratio={ratio} growMs={touched ? 90 : 420} />
       </div>
       <label className="mx-auto mt-4 flex w-full max-w-sm items-center gap-4 text-sm text-muted">
         <span className="shrink-0">Try a ratio</span>
@@ -53,7 +78,28 @@ function TryIt() {
         />
         <output className="numeral w-10 text-right text-base font-semibold tracking-normal text-ink">{ratio.toFixed(2)}</output>
       </label>
+      <FigureCredit />
     </>
+  )
+}
+
+/** The figure's licence asks for this wherever it's shown; Settings has the full version. */
+function FigureCredit() {
+  return (
+    <p className="mx-auto mt-2 max-w-sm text-center text-xs leading-relaxed text-faint">
+      Figure adapted from{' '}
+      <a href="https://github.com/robin38n/human-muscle-rig" className="underline underline-offset-2 hover:text-ink">
+        human-muscle-rig
+      </a>{' '}
+      © 2026 Robin Neubauer and{' '}
+      <a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/" className="underline underline-offset-2 hover:text-ink">
+        BodyParts3D
+      </a>{' '}
+      © DBCLS,{' '}
+      <a href="https://creativecommons.org/licenses/by/4.0/" className="underline underline-offset-2 hover:text-ink">
+        CC BY 4.0
+      </a>
+    </p>
   )
 }
 
@@ -106,9 +152,12 @@ export function AuthPage({ title, subtitle, intro = false, children }: { title: 
             </div>
           </div>
         ) : (
-          <div className="min-h-0 flex-1 py-6">
-            <ScanFigure ratio={1.6} tone="quiet" label="A body made of scan lines" />
-          </div>
+          <>
+            <div className="flex min-h-0 flex-1 items-center justify-center py-6">
+              <ExampleBody ratio={EXAMPLES[0]} />
+            </div>
+            <FigureCredit />
+          </>
         )}
       </section>
     </main>

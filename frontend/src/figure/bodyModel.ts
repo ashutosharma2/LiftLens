@@ -34,11 +34,19 @@ function growthAt(ratio: number): number {
   return lerp(g0, g1, (ratio - r0) / (r1 - r0))
 }
 
-const NORMAL_RATIO = ratioAt(0)
+/** The figure's own shoulder-to-waist ratio as sculpted, and the range its side delts can take it through. */
+export const NORMAL_RATIO = ratioAt(0)
+export const MIN_RATIO = ratioAt(SMALLEST)
+export const MAX_RATIO = ratioAt(LARGEST)
+
+/** The percent change that gives the figure this ratio. */
+export function changeFor(ratio: number): number {
+  return (ratio / NORMAL_RATIO - 1) * 100
+}
 
 /** The biggest fall and rise the figure can show, in percent. */
-export const MIN_CHANGE = (ratioAt(SMALLEST) / NORMAL_RATIO - 1) * 100
-export const MAX_CHANGE = (ratioAt(LARGEST) / NORMAL_RATIO - 1) * 100
+export const MIN_CHANGE = changeFor(MIN_RATIO)
+export const MAX_CHANGE = changeFor(MAX_RATIO)
 
 /**
  * How far his side delts go for a change in percent: 0 is the figure as

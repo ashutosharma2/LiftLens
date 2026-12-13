@@ -1,7 +1,22 @@
 import { describe, expect, it } from 'vitest'
 import { REGIONS } from '../history/regions'
 import { frameUrls } from './bodyFrames'
-import { deltSize, frameAt, FRAMES, frontness, MAX_CHANGE, MIN_CHANGE, MUSCLES, nearestTurn, shoulderLine, strongest, WAIST_LINE } from './bodyModel'
+import {
+  changeFor,
+  deltSize,
+  frameAt,
+  FRAMES,
+  frontness,
+  MAX_CHANGE,
+  MAX_RATIO,
+  MIN_CHANGE,
+  MIN_RATIO,
+  MUSCLES,
+  nearestTurn,
+  shoulderLine,
+  strongest,
+  WAIST_LINE,
+} from './bodyModel'
 
 const drawnRatio = (change: number) => {
   const { left, right } = shoulderLine(deltSize(change))
@@ -15,6 +30,12 @@ describe('deltSize', () => {
 
   it.each([-12, -8, -4, -1, 1, 4, 7.4, 12, 14])('makes the drawn shoulders %f%% wider against the same waist', (change) => {
     expect(Math.abs((drawnRatio(change) / drawnRatio(0) - 1) * 100 - change)).toBeLessThan(1)
+  })
+
+  it.each([1.75, 1.85, 2, 2.12, 2.24, 2.3])('gives the figure a ratio of %f when asked for it', (ratio) => {
+    expect(ratio).toBeGreaterThanOrEqual(MIN_RATIO - 0.005)
+    expect(ratio).toBeLessThanOrEqual(MAX_RATIO + 0.005)
+    expect(Math.abs(drawnRatio(changeFor(ratio)) - ratio)).toBeLessThan(0.03)
   })
 
   it('grows with the change and stops at the sizes there are pictures of', () => {

@@ -23,11 +23,23 @@ export function frameUrls(index: number): string[] {
 const ready = new Map<number, Frame>()
 const pending = new Map<number, Promise<Frame>>()
 
-async function image(url: string): Promise<HTMLImageElement> {
+const RETRY_MS = 500
+
+async function fetchImage(url: string): Promise<HTMLImageElement> {
   const picture = new Image()
   picture.src = url
   await picture.decode()
   return picture
+}
+
+/** One picture, with a second try: a phone's connection drops one now and then. */
+async function image(url: string): Promise<HTMLImageElement> {
+  try {
+    return await fetchImage(url)
+  } catch {
+    await new Promise((resolve) => setTimeout(resolve, RETRY_MS))
+    return fetchImage(url)
+  }
 }
 
 export function loadFrame(index: number): Promise<Frame> {
