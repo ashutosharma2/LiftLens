@@ -5,6 +5,7 @@ import { account } from '../auth/session'
 import { SessionProvider } from '../auth/SessionProvider'
 import { buttonClass } from '../ui/buttonClass'
 import { Mark, Wordmark } from '../ui/kit'
+import { useFocusOnArrival } from '../ui/useFocusOnArrival'
 
 const PAGES: { to: string; label: string; icon: LucideIcon }[] = [
   { to: '/', label: 'Overview', icon: SquareUser },
@@ -42,12 +43,24 @@ export function AppLayout() {
         Skip to content
       </a>
       <Header focused={focused} />
-      <main id="main" className={`mx-auto w-full max-w-6xl px-5 sm:px-8 ${focused ? 'pb-8' : 'pb-32 md:pb-24'}`}>
-        <Outlet />
-      </main>
+      <Main focused={focused} />
       {!focused && <TabBar />}
       <ScrollRestoration />
     </SessionProvider>
+  )
+}
+
+function Main({ focused }: { focused: boolean }) {
+  const ref = useFocusOnArrival<HTMLElement>()
+  return (
+    <main
+      ref={ref}
+      id="main"
+      tabIndex={-1}
+      className={`mx-auto w-full max-w-6xl px-5 outline-none focus-visible:outline-none sm:px-8 ${focused ? 'pb-8' : 'pb-32 md:pb-24'}`}
+    >
+      <Outlet />
+    </main>
   )
 }
 

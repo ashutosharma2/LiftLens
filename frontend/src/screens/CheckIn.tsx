@@ -9,6 +9,7 @@ import { fileToCanvas, frameToCanvas } from '../capture/photo'
 import { PhotoCount } from '../capture/PhotoCount'
 import { SetupDiagram } from '../capture/SetupDiagram'
 import { Overlay, PhotoView, Stage, StageLayout } from '../capture/Stage'
+import { STEP_FOCUS, STEP_ID } from '../capture/stepFocus'
 import { preloadModels } from '../measure/models'
 import { isComplete, PHOTOS_PER_CHECKIN, type AcceptedPhoto } from '../measure/photoSet'
 import { buttonClass } from '../ui/buttonClass'
@@ -71,10 +72,16 @@ export function CheckIn() {
     }
   }, [])
 
-  // Each step starts at its top, however far down the last one was scrolled.
+  // Each step starts at its top, however far down the last one was scrolled. Its
+  // controls take the focus too: the button that led here is gone.
+  const step = `${phase.kind} ${accepted.length}`
+  const shownStepRef = useRef(step)
   useEffect(() => {
+    if (shownStepRef.current === step) return
+    shownStepRef.current = step
     window.scrollTo(0, 0)
-  }, [phase.kind, accepted.length])
+    document.getElementById(STEP_ID)?.focus({ preventScroll: true })
+  }, [step])
 
   // Show the stream once the video element exists.
   useEffect(() => {
@@ -173,7 +180,7 @@ export function CheckIn() {
           </ul>
         </div>
 
-        <div>
+        <div {...STEP_FOCUS} className="outline-none focus-visible:outline-none">
           <h1 className="text-title leading-tight">{done === 0 ? 'New check-in' : `Photo ${done + 1} of ${PHOTOS_PER_CHECKIN}`}</h1>
           <p className="mt-2 max-w-md leading-relaxed text-muted">
             {done === 0
@@ -242,6 +249,7 @@ export function CheckIn() {
     const counting = phase.kind === 'countdown'
     return (
       <StageLayout
+        label={counting ? 'Get into the outline' : 'Line up with the outline'}
         picture={
           <Stage aspect={videoAspect}>
             {/* Mirrored like a mirror; the captured photo isn't. */}
@@ -271,8 +279,8 @@ export function CheckIn() {
                 {/* Time running out, seen from the corner of an eye. */}
                 <span
                   aria-hidden
-                  className="absolute inset-x-0 bottom-0 h-2.5 origin-left bg-accent"
-                  style={{ animation: `run-down ${COUNTDOWN_SECONDS}s linear both` }}
+                  className="absolute inset-x-0 bottom-0 h-2.5 origin-left animate-run-down bg-accent"
+                  style={{ animationDuration: `${COUNTDOWN_SECONDS}s` }}
                 />
               </>
             )}
@@ -313,6 +321,7 @@ export function CheckIn() {
   if (phase.kind === 'review') {
     return (
       <StageLayout
+        label="Does this photo work?"
         picture={
           <Stage aspect={phase.photo.width / phase.photo.height}>
             <PhotoView photo={phase.photo} />

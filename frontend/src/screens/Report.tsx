@@ -46,8 +46,7 @@ export function Report() {
       </div>
     )
   }
-  // Keyed, so moving to the next report plays its entrance again.
-  return <Found key={item.timestamp} history={history} item={item} />
+  return <Found history={history} item={item} />
 }
 
 function Found({ history, item }: { history: History; item: HistoryItem }) {
@@ -83,91 +82,94 @@ function Found({ history, item }: { history: History; item: HistoryItem }) {
         </nav>
       </header>
 
-      <div className="mt-8 grid items-end gap-x-16 gap-y-8 lg:mt-10 lg:grid-cols-[auto_1fr]">
-        <div>
-          <p className="text-lg text-muted">Shoulder to waist</p>
-          <div style={{ viewTransitionName: 'score' }} className="-ml-[0.5rem] w-fit sm:-ml-3">
-            <RollingNumber
-              value={item.shoulderToWaist.toFixed(2)}
-              className={`text-score font-semibold ${flagged ? 'text-flag' : 'text-ink'}`}
-            />
+      {/* Keyed, so moving to the next report plays its entrance again. The header isn't: the arrow just pressed keeps the focus. */}
+      <div key={item.timestamp}>
+        <div className="mt-8 grid items-end gap-x-16 gap-y-8 lg:mt-10 lg:grid-cols-[auto_1fr]">
+          <div>
+            <p className="text-lg text-muted">Shoulder to waist</p>
+            <div style={{ viewTransitionName: 'score' }} className="-ml-[0.5rem] w-fit sm:-ml-3">
+              <RollingNumber
+                value={item.shoulderToWaist.toFixed(2)}
+                className={`text-score font-semibold ${flagged ? 'text-flag' : 'text-ink'}`}
+              />
+            </div>
           </div>
-        </div>
-        <div className="max-w-xl pb-3">
-          <p className={`text-lg font-semibold ${flagged ? 'text-flag' : 'text-ink'}`}>{STATUS_LABEL[status]}</p>
-          <p className="mt-1.5 text-lg leading-relaxed text-muted">{item.score.explanation}</p>
-          {earlierMethod && (
-            <p className="mt-3 text-sm leading-relaxed text-faint">
-              Measured with an earlier method, so it isn't compared with newer check-ins.
-            </p>
-          )}
-        </div>
-      </div>
-
-      {!flagged && (
-        <section aria-label="Comparison" className="mt-14">
-          <Rule />
-          <div className="grid gap-14 pt-10 lg:grid-cols-2 lg:gap-20">
-            {status === 'baseline' ? (
-              <div className="max-w-xl">
-                <h2 className="text-xl">This is your baseline</h2>
-                <p className="mt-1.5 mb-6 leading-relaxed text-muted">Later check-ins are placed on this scale, starting from the middle.</p>
-                <ChangeGauge score={item.score} noiseThreshold={history.noiseThreshold} from="your baseline" />
-              </div>
-            ) : (
-              <>
-                <Change title="Since your baseline" date={baseline?.timestamp} score={item.score} history={history} from="your baseline" />
-                {item.sinceLast && (
-                  <Change
-                    title="Since your previous check-in"
-                    date={previous?.timestamp}
-                    score={item.sinceLast}
-                    history={history}
-                    from="your previous check-in"
-                  />
-                )}
-              </>
+          <div className="max-w-xl pb-3">
+            <p className={`text-lg font-semibold ${flagged ? 'text-flag' : 'text-ink'}`}>{STATUS_LABEL[status]}</p>
+            <p className="mt-1.5 text-lg leading-relaxed text-muted">{item.score.explanation}</p>
+            {earlierMethod && (
+              <p className="mt-3 text-sm leading-relaxed text-faint">
+                Measured with an earlier method, so it isn't compared with newer check-ins.
+              </p>
             )}
           </div>
-        </section>
-      )}
-
-      <section className="mt-16">
-        <Rule />
-        <h2 className="pt-10 text-xl">What was measured</h2>
-        <p className="mt-1.5 max-w-xl leading-relaxed text-muted">Two widths, averaged over three front photos. Nothing else is scored.</p>
-        <div className="mt-8">
-          <BodyMap ratio={item.shoulderToWaist} score={item.score} />
         </div>
-      </section>
 
-      <section className="mt-16">
-        <Rule />
-        <div className="grid gap-12 pt-10 lg:grid-cols-2 lg:gap-20">
-          <div>
-            <h2 className="text-xl">Check the sum yourself</h2>
-            <p className="mt-4 rounded-[10px] bg-surface px-4 py-3 leading-relaxed text-ink">{item.score.formula}</p>
-            <dl className="mt-4 divide-y divide-line/60">
-              {inputRows(item.score).map(({ label, value }) => (
-                <div key={label} className="flex justify-between gap-6 py-3">
-                  <dt className="text-muted">{label}</dt>
-                  <dd className="numeral font-medium tracking-normal">{value}</dd>
+        {!flagged && (
+          <section aria-label="Comparison" className="mt-14">
+            <Rule />
+            <div className="grid gap-14 pt-10 lg:grid-cols-2 lg:gap-20">
+              {status === 'baseline' ? (
+                <div className="max-w-xl">
+                  <h2 className="text-xl">This is your baseline</h2>
+                  <p className="mt-1.5 mb-6 leading-relaxed text-muted">Later check-ins are placed on this scale, starting from the middle.</p>
+                  <ChangeGauge score={item.score} noiseThreshold={history.noiseThreshold} from="your baseline" />
                 </div>
-              ))}
-            </dl>
+              ) : (
+                <>
+                  <Change title="Since your baseline" date={baseline?.timestamp} score={item.score} history={history} from="your baseline" />
+                  {item.sinceLast && (
+                    <Change
+                      title="Since your previous check-in"
+                      date={previous?.timestamp}
+                      score={item.sinceLast}
+                      history={history}
+                      from="your previous check-in"
+                    />
+                  )}
+                </>
+              )}
+            </div>
+          </section>
+        )}
+
+        <section className="mt-16">
+          <Rule />
+          <h2 className="pt-10 text-xl">What was measured</h2>
+          <p className="mt-1.5 max-w-xl leading-relaxed text-muted">Two widths, averaged over three front photos. Nothing else is scored.</p>
+          <div className="mt-8">
+            <BodyMap ratio={item.shoulderToWaist} score={item.score} />
           </div>
-          <div className="max-w-xl">
-            <h2 className="text-xl">How sure is it?</h2>
-            <p className="mt-4 leading-relaxed text-muted">
-              Photos of an unchanged body still vary with stance, distance and light. In repeat check-ins that came to about{' '}
-              {noiseLabel(history.noiseThreshold)}, so a smaller change is reported as no clear change.
-            </p>
-            <p className="mt-3 leading-relaxed text-muted">
-              Lighting, food, water and time of day add a little more from week to week. Check in under the same conditions to keep it small.
-            </p>
+        </section>
+
+        <section className="mt-16">
+          <Rule />
+          <div className="grid gap-12 pt-10 lg:grid-cols-2 lg:gap-20">
+            <div>
+              <h2 className="text-xl">Check the sum yourself</h2>
+              <p className="mt-4 rounded-[10px] bg-surface px-4 py-3 leading-relaxed text-ink">{item.score.formula}</p>
+              <dl className="mt-4 divide-y divide-line/60">
+                {inputRows(item.score).map(({ label, value }) => (
+                  <div key={label} className="flex justify-between gap-6 py-3">
+                    <dt className="text-muted">{label}</dt>
+                    <dd className="numeral font-medium tracking-normal">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+            <div className="max-w-xl">
+              <h2 className="text-xl">How sure is it?</h2>
+              <p className="mt-4 leading-relaxed text-muted">
+                Photos of an unchanged body still vary with stance, distance and light. In repeat check-ins that came to about{' '}
+                {noiseLabel(history.noiseThreshold)}, so a smaller change is reported as no clear change.
+              </p>
+              <p className="mt-3 leading-relaxed text-muted">
+                Lighting, food, water and time of day add a little more from week to week. Check in under the same conditions to keep it small.
+              </p>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </div>
     </article>
   )
 }
@@ -183,17 +185,19 @@ function Change({ title, date, score, history, from }: { title: string; date?: s
   )
 }
 
+/** Stays the same link at either end of the list, switched off, so it doesn't drop the focus. */
 function Step({ to, disabled, label, icon: Icon }: { to: number; disabled: boolean; label: string; icon: typeof ChevronLeft }) {
-  const look = buttonClass('secondary', 'px-3')
-  if (disabled) {
-    return (
-      <span aria-hidden className={`${look} pointer-events-none opacity-35`}>
-        <Icon className="size-5" strokeWidth={1.75} />
-      </span>
-    )
-  }
   return (
-    <Link to={`/check-ins/${to}`} viewTransition replace aria-label={label} className={look}>
+    <Link
+      to={`/check-ins/${to}`}
+      viewTransition
+      replace
+      aria-label={label}
+      aria-disabled={disabled || undefined}
+      tabIndex={disabled ? -1 : undefined}
+      onClick={(event) => disabled && event.preventDefault()}
+      className={buttonClass('secondary', `px-3 ${disabled ? 'pointer-events-none opacity-35' : ''}`)}
+    >
       <Icon aria-hidden className="size-5" strokeWidth={1.75} />
     </Link>
   )

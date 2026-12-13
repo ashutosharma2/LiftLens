@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { ScanFigure } from '../figure/ScanFigure'
 import { Wordmark } from '../ui/kit'
 import { motionEnabled } from '../ui/motion'
+import { useFocusOnArrival } from '../ui/useFocusOnArrival'
 
 // What LiftLens does, for people who haven't signed in yet. Each line must stay
 // true to the app: see docs/scoring.md and ADR-002 (photo never leaves the device).
@@ -61,8 +62,13 @@ function TryIt() {
  * does (`intro`) or just the figure. On phones the form comes first.
  */
 export function AuthPage({ title, subtitle, intro = false, children }: { title: string; subtitle?: string; intro?: boolean; children: ReactNode }) {
+  const ref = useFocusOnArrival<HTMLElement>()
   return (
-    <main className="mx-auto grid min-h-dvh w-full max-w-7xl px-5 sm:px-8 lg:grid-cols-[1fr_22rem] lg:gap-12 xl:grid-cols-[1fr_26rem] xl:gap-20">
+    <main
+      ref={ref}
+      tabIndex={-1}
+      className="mx-auto grid min-h-dvh w-full max-w-7xl px-5 sm:px-8 outline-none focus-visible:outline-none lg:grid-cols-[1fr_22rem] lg:gap-12 xl:grid-cols-[1fr_26rem] xl:gap-20"
+    >
       <title>{`${title} | LiftLens`}</title>
       <div className="flex flex-col py-6 lg:order-2 lg:justify-center lg:py-10">
         <div className="lg:hidden">

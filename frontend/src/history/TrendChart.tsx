@@ -1,4 +1,4 @@
-import { useState, type PointerEvent } from 'react'
+import { useState, type KeyboardEvent, type PointerEvent } from 'react'
 import type { HistoryItem } from '../api/client'
 import { useSize } from '../ui/useSize'
 import { labelled, ratioAxis } from './chartScale'
@@ -13,7 +13,8 @@ const BOTTOM = 30
  * Shoulder-to-waist over time: the baseline, the server's noise band and one
  * point per scored check-in (flagged ones are left out by the caller). Moving
  * along the chart picks the nearest check-in; each point is also a button, so
- * it works by touch and keyboard.
+ * it works by touch. For the keyboard the points are one stop, with the arrow
+ * keys moving between them, so a long history doesn't take a press per point.
  */
 export function TrendChart({
   items,
@@ -68,12 +69,28 @@ export function TrendChart({
     if (nearest !== active) point(nearest)
   }
 
+  const stop = active ?? (selected && items.includes(selected) ? items.indexOf(selected) : last)
+  function onKey(event: KeyboardEvent<HTMLDivElement>) {
+    const to = { ArrowLeft: stop - 1, ArrowRight: stop + 1, Home: 0, End: last }[event.key]
+    if (to === undefined) return
+    event.preventDefault()
+    event.currentTarget.querySelectorAll('button')[Math.min(last, Math.max(0, to))].focus()
+  }
+
   const shown = active === null ? null : points[active]
 
   return (
     <figure>
       <figcaption className="sr-only">{summary}</figcaption>
-      <div ref={ref} className={`relative ${className}`} onPointerMove={onMove} onPointerLeave={() => point(null)}>
+      <div
+        ref={ref}
+        role="group"
+        aria-label="Check-ins on the chart. Use the arrow keys to move between them."
+        className={`relative ${className}`}
+        onPointerMove={onMove}
+        onPointerLeave={() => point(null)}
+        onKeyDown={onKey}
+      >
         {width > 0 && (
           <>
             <svg aria-hidden width={width} height={height} className="absolute inset-0 overflow-visible">
@@ -130,6 +147,7 @@ export function TrendChart({
                   type="button"
                   aria-label={`${shortDate(p.item.timestamp)}: ${p.item.shoulderToWaist.toFixed(2)}, ${STATUS_LABEL[p.item.score.status]}`}
                   aria-pressed={onSelect ? chosen : undefined}
+                  tabIndex={i === stop ? 0 : -1}
                   onFocus={() => point(i)}
                   onBlur={() => point(null)}
                   onClick={() => (onSelect ? onSelect(p.item) : point(i))}

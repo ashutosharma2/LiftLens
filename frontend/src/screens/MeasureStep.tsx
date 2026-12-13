@@ -94,6 +94,7 @@ export function MeasureStep({
 
   return (
     <StageLayout
+      label={`Photo ${photoNumber} of ${PHOTOS_PER_CHECKIN}`}
       picture={
         <Stage aspect={photo.width / photo.height} withResult>
           <PhotoView photo={photo} />
@@ -102,39 +103,42 @@ export function MeasureStep({
         </Stage>
       }
     >
-      {state.kind === 'working' && <Steps step={state.step} />}
-      {state.kind === 'error' && <Notice tone="error">{state.message}</Notice>}
+      {/* Read out as it changes: the steps, then the result. */}
+      <div aria-live="polite">
+        {state.kind === 'working' && <Steps step={state.step} />}
+        {state.kind === 'error' && <Notice tone="error">{state.message}</Notice>}
 
-      {measured && (
-        <div className="text-center lg:text-left">
-          <p className="text-muted">
-            Photo {photoNumber} of {PHOTOS_PER_CHECKIN}
-          </p>
-          <RollingNumber
-            value={measured.measurements.shoulderToWaist.toFixed(2)}
-            className={`mt-1 text-7xl font-semibold lg:text-8xl ${measured.flagged ? 'text-flag' : 'text-ink'}`}
-          />
-          {/* Local dev only: 3 decimals and the arm angle, for calibrating noise and pose tolerance (dev/noise.py). */}
-          {import.meta.env.DEV && (
-            <p className="numeral mt-1 text-xs tracking-normal text-faint">
-              dev: {measured.measurements.shoulderToWaist.toFixed(3)}, arms {measured.measurements.armAngleDeg.toFixed(1)}°
+        {measured && (
+          <div className="text-center lg:text-left">
+            <p className="text-muted">
+              Photo {photoNumber} of {PHOTOS_PER_CHECKIN}
             </p>
-          )}
-          {!measured.flagged && (
-            <p className="mt-3 leading-relaxed text-muted">
-              {photoNumber < PHOTOS_PER_CHECKIN
-                ? 'Use it, then step out of frame and come back for the next.'
-                : "Use it to see the check-in's average."}
-            </p>
-          )}
-        </div>
-      )}
+            <RollingNumber
+              value={measured.measurements.shoulderToWaist.toFixed(2)}
+              className={`mt-1 text-7xl font-semibold lg:text-8xl ${measured.flagged ? 'text-flag' : 'text-ink'}`}
+            />
+            {/* Local dev only: 3 decimals and the arm angle, for calibrating noise and pose tolerance (dev/noise.py). */}
+            {import.meta.env.DEV && (
+              <p className="numeral mt-1 text-xs tracking-normal text-faint">
+                dev: {measured.measurements.shoulderToWaist.toFixed(3)}, arms {measured.measurements.armAngleDeg.toFixed(1)}°
+              </p>
+            )}
+            {!measured.flagged && (
+              <p className="mt-3 leading-relaxed text-muted">
+                {photoNumber < PHOTOS_PER_CHECKIN
+                  ? 'Use it, then step out of frame and come back for the next.'
+                  : "Use it to see the check-in's average."}
+              </p>
+            )}
+          </div>
+        )}
 
-      {message && (
-        <div className={measured ? 'mt-4' : ''}>
-          <Notice tone={measured ? 'flag' : 'error'}>{message}</Notice>
-        </div>
-      )}
+        {message && (
+          <div className={measured ? 'mt-4' : ''}>
+            <Notice tone={measured ? 'flag' : 'error'}>{message}</Notice>
+          </div>
+        )}
+      </div>
 
       {state.kind !== 'working' && (
         <div className={`mt-5 grid gap-3 lg:mt-8 ${measured ? 'grid-cols-2' : 'grid-cols-1'}`}>
@@ -166,7 +170,7 @@ function Scanning() {
 function Steps({ step }: { step: Step }) {
   const current = STEPS.findIndex((s) => s.id === step)
   return (
-    <ol aria-live="polite" className="space-y-3">
+    <ol className="space-y-3">
       {STEPS.map((s, i) => (
         <li
           key={s.id}

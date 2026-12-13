@@ -38,6 +38,8 @@
   --animate-needle: needle 1.2s var(--ease-settle) both;
   --animate-dash: dash 1.2s linear infinite;
   --animate-drop: drop 0.6s var(--ease-settle) both;
+  /* Only keyframes named here end up in the built CSS; the countdown sets its own duration. */
+  --animate-run-down: run-down 10s linear both;
 
   @keyframes scan {
     from {

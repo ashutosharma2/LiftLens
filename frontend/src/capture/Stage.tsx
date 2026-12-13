@@ -1,6 +1,7 @@
 // Picture frames shared by the check-in screens: the live camera, the review
 // and the measuring step. The photo is shown in place and never copied anywhere.
 import { useEffect, useRef, type ReactNode } from 'react'
+import { STEP_FOCUS } from './stepFocus'
 
 /**
  * Frame shaped exactly like the picture (width / height), so anything drawn
@@ -34,13 +35,15 @@ export function PhotoView({ photo }: { photo: HTMLCanvasElement }) {
 
 /**
  * One check-in screen: the picture, with its controls beside it on wide screens
- * and under it on phones.
+ * and under it on phones. `label` names the step for screen readers.
  */
-export function StageLayout({ picture, children }: { picture: ReactNode; children: ReactNode }) {
+export function StageLayout({ picture, label, children }: { picture: ReactNode; label: string; children: ReactNode }) {
   return (
     <div className="grid gap-5 pt-5 lg:grid-cols-[1fr_22rem] lg:items-center lg:gap-14 lg:pt-8">
       <div className="min-w-0">{picture}</div>
-      <div className="min-w-0">{children}</div>
+      <div {...STEP_FOCUS} role="group" aria-label={label} className="min-w-0 outline-none focus-visible:outline-none">
+        {children}
+      </div>
     </div>
   )
 }

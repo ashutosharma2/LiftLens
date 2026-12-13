@@ -4,6 +4,7 @@ import { saveMeasurement, SignedOutError } from '../api/client'
 import { account, apiDeps } from '../auth/session'
 import { useSession } from '../auth/sessionContext'
 import { PhotoCount } from '../capture/PhotoCount'
+import { STEP_FOCUS } from '../capture/stepFocus'
 import { checkInBody, meanRatio, type AcceptedPhoto } from '../measure/photoSet'
 import { Button, Notice } from '../ui/kit'
 import { RollingNumber } from '../ui/RollingNumber'
@@ -45,7 +46,7 @@ export function SaveStep({ photos, onStartOver }: { photos: AcceptedPhoto[]; onS
   }
 
   return (
-    <div className="mx-auto max-w-2xl py-10 lg:py-16">
+    <div {...STEP_FOCUS} className="mx-auto max-w-2xl py-10 outline-none focus-visible:outline-none lg:py-16">
       <title>Save your check-in | LiftLens</title>
       <PhotoCount done={photos.length} />
       <h1 className="mt-8 text-title leading-tight">Three photos, one number</h1>
