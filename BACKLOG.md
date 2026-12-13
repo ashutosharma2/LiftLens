@@ -23,7 +23,7 @@
 - [x] Waist row at 55% instead of 65% (2026-10-17): validated on a fresh session (2026-12-11) and rejected, 3.78% against 65%'s 3.10% (ADR-009)
 - [ ] Fewer retakes with the full pose model (2026-12-11): same noise as lite, but 3 arms-touching retakes in 28 repeat photos against lite's 6. Costs a bigger download (9.4 MB vs 5.8 MB), a slower measure on phones and a new method version, so a new baseline
 - [ ] A fixed standing spot: distance from the camera and standing off-centre moved the ratio in both calibration sessions. Test a floor mark, or a retake when the shoulder share or position differs from the baseline check-in's, before adding either
-- [ ] History loads read a user's whole history, and the check-in screen loads it once per photo just for the baseline's arm angle. After about a year of weekly check-ins one load needs the table's full 5 reads a second (docs/system-design.md). Load the baseline once per check-in, and read only recent check-ins or page them
+- [ ] History loads read a user's whole history. After about a year of weekly check-ins one load needs the table's full 5 reads a second (docs/system-design.md). Read only recent check-ins or page them. (Done in the redesign, ADR-011: one load per visit, shared by every screen, instead of one per photo. The call count in docs/system-design.md still has the old number)
 - [ ] M4: send a Content Security Policy header from CloudFront, so injected scripts can't read the sign-in tokens in browser storage
 - [ ] Find why the app and the Python reference differ per photo (2026-12-11): up to 8% on photos where the body is smaller in the frame, under 2% on larger ones, and they flag different photos as arms touching. Suspects: GPU (browser) vs CPU (Python) inference, and canvas vs OpenCV resizing. The parity tests feed both the same landmarks and mask, so they check the maths, not the model
 - [ ] About 1 in 3 relaxed photos gets an arms-touching retake (5 of 17 on 2026-12-11). Watch it in real use; the full pose model and the setup tip (arms slightly out) are the levers
@@ -35,3 +35,7 @@
 - [ ] M5: replace the AdministratorAccess permission set with a custom least-privilege set built from the actions Terraform actually used (CloudTrail)
 - [ ] Find end-sem exam dates and shift milestones
 - [ ] Measure more muscle groups on the body map (later version); needs a method that's reliable from photos before anything is shown
+- [ ] Compare any two check-ins with a verdict: the API scores each one against the baseline and the one before it only, so the Progress page shows other pairs without one (ADR-011)
+- [ ] Delete a check-in: needs the API, and a decision about the numbers in saved links (ADR-011)
+- [ ] A female version of the anatomical figure (ADR-012)
+- [ ] Framing moves one photo's ratio: the 3D figure, whose real ratio is 2.00, read 1.84 to 1.99 in the app when only its position, size and background changed (2026-12-13, one photo each, synthetic pictures). It may be part of the app vs Python gap above, and the figure gives a way to test it with a known answer
