@@ -54,11 +54,9 @@ export function ForgotPassword() {
             {busy ? 'Sending…' : 'Send code'}
           </Button>
         </form>
-        <p className="mt-6 text-sm">
-          <Link to="/signin" className="text-muted transition-colors hover:text-ink">
-            Back to sign in
-          </Link>
-        </p>
+        <Link to="/signin" className="mt-3 flex min-h-11 w-fit items-center text-sm text-muted transition-colors hover:text-ink">
+          Back to sign in
+        </Link>
       </AuthPage>
     )
   }

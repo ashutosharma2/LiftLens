@@ -19,7 +19,7 @@ import { SaveStep } from './SaveStep'
 // The setup tips. The first is the only guard against a tilted phone, so keep it.
 const TIPS: { icon: LucideIcon; text: string }[] = [
   { icon: Smartphone, text: 'Phone upright at chest height' },
-  { icon: MoveHorizontal, text: 'Step back about 2 m' },
+  { icon: MoveHorizontal, text: 'Step back about 2\u00a0m' },
   { icon: PersonStanding, text: 'Face the camera, arms slightly out' },
   { icon: Repeat, text: 'Same clothes, light and spot each time' },
 ]
@@ -70,6 +70,11 @@ export function CheckIn() {
       streamRef.current = null
     }
   }, [])
+
+  // Each step starts at its top, however far down the last one was scrolled.
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [phase.kind, accepted.length])
 
   // Show the stream once the video element exists.
   useEffect(() => {
@@ -210,8 +215,9 @@ export function CheckIn() {
                   className="sr-only"
                 />
               </label>
-              <p className="pt-1 text-center text-sm text-faint" aria-live="polite">
-                {dragging ? 'Drop it to measure it here' : <span className="hidden lg:inline">or drop a front photo here</span>}
+              {/* Dropping a file needs a mouse, so phones don't get the hint or the space for it. */}
+              <p className="hidden pt-1 text-center text-sm text-faint lg:block" aria-live="polite">
+                {dragging ? 'Drop it to measure it here' : 'or drop a front photo here'}
               </p>
             </div>
           </Viewfinder>

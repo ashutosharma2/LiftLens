@@ -28,7 +28,10 @@ export function CheckInRow({ item, number, earlierMethod = false }: { item: Hist
         viewTransition
         className={`group -mx-3 flex items-center gap-4 rounded-[10px] px-3 py-3.5 transition-colors hover:bg-surface ${earlierMethod ? 'opacity-60' : ''}`}
       >
-        <TaperGlyph ratio={item.shoulderToWaist} flagged={status === 'flagged'} />
+        {/* The smallest phones need its room for the date and status. */}
+        <span className="max-[22.5rem]:hidden">
+          <TaperGlyph ratio={item.shoulderToWaist} flagged={status === 'flagged'} />
+        </span>
         <span className="numeral w-14 text-xl font-semibold">{item.shoulderToWaist.toFixed(2)}</span>
         <span className="min-w-0 flex-1">
           <span className="block text-sm text-ink">{mediumDate(item.timestamp)}</span>

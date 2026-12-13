@@ -2,18 +2,17 @@
 // and the measuring step. The photo is shown in place and never copied anywhere.
 import { useEffect, useRef, type ReactNode } from 'react'
 
-/** Nearly full height on a phone, leaving room for the header, one line of text and the buttons. */
-export const FULL_HEIGHT = 'calc(100dvh - 13rem)'
-
 /**
  * Frame shaped exactly like the picture (width / height), so anything drawn
- * over it lines up with the photo.
+ * over it lines up with the photo. It's as tall as the screen allows after the
+ * header, a line of text and the buttons. `withResult` leaves more room on
+ * phones, where a result and its buttons go under the picture.
  */
-export function Stage({ aspect, children }: { aspect: number; children: ReactNode }) {
+export function Stage({ aspect, withResult = false, children }: { aspect: number; withResult?: boolean; children: ReactNode }) {
   return (
     <div
-      className="relative mx-auto overflow-hidden rounded-xl bg-black ring-1 ring-line"
-      style={{ aspectRatio: aspect, width: `min(100%, calc(${FULL_HEIGHT} * ${aspect}))` }}
+      className={`relative mx-auto overflow-hidden rounded-xl bg-black ring-1 ring-line lg:[--room:13rem] ${withResult ? '[--room:24.5rem]' : '[--room:13rem]'}`}
+      style={{ aspectRatio: aspect, width: `min(100%, calc((100dvh - var(--room)) * ${aspect}))` }}
     >
       {children}
     </div>

@@ -138,3 +138,25 @@ export function rowSpans(y: number, ratio: number): Span[] {
     )
   return [[-inner - thickness, -inner], ...body, [inner, inner + thickness]]
 }
+
+export interface RowLabel {
+  /** The row it names, as a share of the figure's height. */
+  y: number
+  /** Its width in pixels, with the gap before it. */
+  width: number
+}
+
+/**
+ * Where the figure goes in a drawing of this size: pixels per waist width, and
+ * its middle. Centred, unless that would cut off a row's name on the right;
+ * then it moves left, and shrinks only if moving isn't enough.
+ */
+export function placeFigure(width: number, height: number, ratio: number, labels: readonly RowLabel[] = []): { scale: number; centre: number } {
+  let scale = Math.min(height / FIGURE_HEIGHT, width / FIGURE_WIDTH)
+  // The hands are the widest part, unless the shoulders are.
+  const reach = Math.max(ratio / 2, -rowSpans(HAND_END - 0.02, ratio)[0][0])
+  const rows = labels.map((label) => ({ edge: rowSpans(label.y, ratio).at(-1)![1], width: label.width }))
+  for (const row of rows) scale = Math.min(scale, (width - row.width) / (reach + row.edge))
+  const centre = Math.min(width / 2, ...rows.map((row) => width - row.width - row.edge * scale))
+  return { scale, centre }
+}

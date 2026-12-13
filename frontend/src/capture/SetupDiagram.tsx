@@ -13,7 +13,7 @@ export function SetupDiagram() {
       viewBox="0 0 320 178"
       role="img"
       aria-label="A phone standing upright at chest height, with a person about two metres in front of it, facing it with arms slightly out"
-      className="w-full"
+      className="w-full max-w-md lg:max-w-none"
     >
       <line x1="8" x2="312" y1={FLOOR} y2={FLOOR} className="stroke-line" strokeWidth="1.5" strokeLinecap="round" />
 

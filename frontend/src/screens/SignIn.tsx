@@ -59,11 +59,11 @@ export function SignIn() {
           {busy ? 'Signing in…' : 'Sign in'}
         </Button>
       </form>
-      <div className="mt-6 flex justify-between text-sm">
-        <Link to="/signup" className="font-medium text-accent underline-offset-4 hover:underline">
+      <div className="mt-3 flex justify-between text-sm">
+        <Link to="/signup" className="flex min-h-11 items-center font-medium text-accent underline-offset-4 hover:underline">
           Create an account
         </Link>
-        <Link to="/forgot-password" className="text-muted transition-colors hover:text-ink">
+        <Link to="/forgot-password" className="flex min-h-11 items-center text-muted transition-colors hover:text-ink">
           Forgot password?
         </Link>
       </div>

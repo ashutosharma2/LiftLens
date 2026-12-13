@@ -95,7 +95,7 @@ export function MeasureStep({
   return (
     <StageLayout
       picture={
-        <Stage aspect={photo.width / photo.height}>
+        <Stage aspect={photo.width / photo.height} withResult>
           <PhotoView photo={photo} />
           {state.kind === 'working' && <Scanning />}
           {measured && <Lines outcome={measured} width={photo.width} height={photo.height} />}

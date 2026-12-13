@@ -86,17 +86,22 @@ function Spread({ photos, mean }: { photos: AcceptedPhoto[]; mean: number }) {
   const at = (ratio: number) => 50 + ((ratio - mean) / reach) * 46
   return (
     <div className="relative mt-12 h-40">
-      <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-x-0 top-10 h-28 w-full overflow-visible">
+      {/* Revealed from the top rather than drawn: dashes don't follow a stretched drawing. */}
+      <svg
+        aria-hidden
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        className="absolute inset-x-0 top-10 h-28 w-full"
+        style={{ animation: 'wipe-in 1.1s var(--ease-measure) 0.35s both' }}
+      >
         {photos.map((photo, i) => (
           <path
             key={i}
             d={`M${at(photo.ratio)} 0 C${at(photo.ratio)} 60 50 45 50 100`}
             fill="none"
-            pathLength={1}
             vectorEffect="non-scaling-stroke"
             strokeWidth="2"
-            className={`draw-path ${photo.flagged ? 'stroke-flag' : 'stroke-accent'}`}
-            style={{ animationDelay: `${350 + i * 160}ms` }}
+            className={photo.flagged ? 'stroke-flag' : 'stroke-accent'}
           />
         ))}
       </svg>

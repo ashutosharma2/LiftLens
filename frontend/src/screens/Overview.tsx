@@ -121,12 +121,12 @@ function Below({ history }: { history: History }) {
   return (
     <section className="pt-6 lg:pt-10">
       <Rule />
-      <div className="grid gap-12 pt-10 lg:grid-cols-[1.6fr_1fr] lg:gap-16">
+      <div className="grid grid-cols-1 gap-12 pt-10 lg:grid-cols-[1.6fr_1fr] lg:gap-16">
         <div>
           <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
             <h2 className="text-xl">Your trend</h2>
             {scored.length >= 2 && (
-              <Link to="/progress" viewTransition className="text-sm font-medium text-accent underline-offset-4 hover:underline">
+              <Link to="/progress" viewTransition className="-my-3 flex min-h-11 items-center text-sm font-medium text-accent underline-offset-4 hover:underline">
                 Explore progress
               </Link>
             )}
@@ -175,7 +175,7 @@ function Below({ history }: { history: History }) {
 
 function FirstSteps() {
   const steps = [
-    { title: 'Prop up your phone', text: 'Upright, at chest height, about 2 m away.' },
+    { title: 'Prop up your phone', text: 'Upright, at chest height, about 2\u00a0m away.' },
     { title: 'Take three photos', text: 'A countdown gives you ten seconds to get into place each time.' },
     { title: 'Get your baseline', text: 'Every later check-in is compared with this one, and only with you.' },
   ]

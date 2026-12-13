@@ -62,7 +62,7 @@ function TryIt() {
  */
 export function AuthPage({ title, subtitle, intro = false, children }: { title: string; subtitle?: string; intro?: boolean; children: ReactNode }) {
   return (
-    <main className="mx-auto grid min-h-dvh w-full max-w-7xl px-5 sm:px-8 lg:grid-cols-[1fr_26rem] lg:gap-20">
+    <main className="mx-auto grid min-h-dvh w-full max-w-7xl px-5 sm:px-8 lg:grid-cols-[1fr_22rem] lg:gap-12 xl:grid-cols-[1fr_26rem] xl:gap-20">
       <title>{`${title} | LiftLens`}</title>
       <div className="flex flex-col py-6 lg:order-2 lg:justify-center lg:py-10">
         <div className="lg:hidden">
@@ -83,7 +83,7 @@ export function AuthPage({ title, subtitle, intro = false, children }: { title: 
         {intro ? (
           <div className="grid flex-1 gap-10 lg:min-h-0 lg:grid-cols-[1fr_1.05fr] lg:gap-6">
             <div className="order-2 lg:order-none lg:self-center">
-              <p className="hidden text-5xl leading-[1.05] font-semibold tracking-[-0.035em] text-balance lg:block xl:text-6xl">
+              <p className="hidden text-4xl leading-[1.05] font-semibold tracking-[-0.035em] text-balance lg:block xl:text-5xl xl:[@media(min-height:50rem)]:text-6xl">
                 Track your shape, not just your weight.
               </p>
               <dl className="space-y-5 lg:mt-10">

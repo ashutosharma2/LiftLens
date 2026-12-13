@@ -1,11 +1,18 @@
 import { useEffect, useRef } from 'react'
 import { motionEnabled } from '../ui/motion'
-import { FIGURE_HEIGHT, FIGURE_WIDTH, rowSpans, SHOULDER_Y, WAIST_Y } from './silhouette'
+import { FIGURE_HEIGHT, placeFigure, rowSpans, SHOULDER_Y, WAIST_Y } from './silhouette'
 
 const ROWS = 92
 const SCAN_MS = 1700
 const CALIPER_MS = 650
 const PULSE_EVERY_MS = 7000
+const LABEL_GAP = 14
+/** Room kept between a name and the edge of the drawing. */
+const EDGE = 6
+const NAMES = [
+  { y: SHOULDER_Y, name: 'Shoulders' },
+  { y: WAIST_Y, name: 'Waist' },
+]
 
 const clamp = (v: number, low = 0, high = 1) => Math.min(high, Math.max(low, v))
 const easeOut = (t: number) => 1 - (1 - clamp(t)) ** 3
@@ -77,9 +84,14 @@ export function ScanFigure({ ratio, ghost = null, tone = 'accent', scanning = fa
       const turn = pointer.inside ? pointer.x : Math.sin(now / 3800) * 0.35
       pointer.yaw += (turn - pointer.yaw) * 0.05
 
-      const scale = Math.min(height / FIGURE_HEIGHT, width / FIGURE_WIDTH)
+      ctx.font = `500 13px ${css.getPropertyValue('--font-sans')}`
+      const { scale, centre } = placeFigure(
+        width,
+        height,
+        shown,
+        named ? NAMES.map(({ y, name }) => ({ y, width: LABEL_GAP + Math.ceil(ctx.measureText(name).width) + EDGE })) : [],
+      )
       const top = (height - FIGURE_HEIGHT * scale) / 2
-      const centre = width / 2
       const rowGap = (FIGURE_HEIGHT * scale) / (ROWS - 1)
 
       // How far down the body the scan has come, 0 to 1 and a little beyond.
@@ -154,8 +166,8 @@ export function ScanFigure({ ratio, ghost = null, tone = 'accent', scanning = fa
           ctx.shadowColor = bright
           ctx.shadowBlur = t === 'quiet' ? 0 : 14
           const rows = [
-            { y: SHOULDER_Y, wide: shown, name: 'Shoulders' },
-            { y: WAIST_Y, wide: 1, name: 'Waist' },
+            { y: SHOULDER_Y, wide: shown },
+            { y: WAIST_Y, wide: 1 },
           ]
           for (const row of rows) {
             const rowY = top + row.y * FIGURE_HEIGHT * scale
@@ -173,12 +185,11 @@ export function ScanFigure({ ratio, ghost = null, tone = 'accent', scanning = fa
           if (named) {
             ctx.globalAlpha = opened * 0.95
             ctx.fillStyle = palette.ink
-            ctx.font = `500 13px ${css.getPropertyValue('--font-sans')}`
             ctx.textBaseline = 'middle'
-            for (const row of rows) {
+            for (const { y, name } of NAMES) {
               // Beside the widest part of the row, clear of the arm at the waist.
-              const spans = rowSpans(row.y, shown)
-              ctx.fillText(row.name, centre + spans[spans.length - 1][1] * scale + 14, top + row.y * FIGURE_HEIGHT * scale)
+              const spans = rowSpans(y, shown)
+              ctx.fillText(name, centre + spans[spans.length - 1][1] * scale + LABEL_GAP, top + y * FIGURE_HEIGHT * scale)
             }
           }
         }

@@ -54,12 +54,12 @@ export function AppLayout() {
 function Header({ focused }: { focused: boolean }) {
   return (
     <header className="sticky top-0 z-30 border-b border-line/60 bg-ground" style={{ viewTransitionName: 'topbar' }}>
-      <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-10 px-5 sm:px-8">
-        <Link to="/" viewTransition aria-label="LiftLens overview">
+      <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-4 px-5 sm:px-8 md:gap-10">
+        <Link to="/" viewTransition aria-label="LiftLens overview" className="flex min-h-11 items-center">
           <Wordmark />
         </Link>
         {focused ? (
-          <Link to="/" viewTransition className={buttonClass('quiet', 'ml-auto -mr-3 px-3')}>
+          <Link to="/" viewTransition className={buttonClass('quiet', 'ml-auto -mr-3 px-3 whitespace-nowrap')}>
             <X aria-hidden className="size-5" strokeWidth={1.75} />
             Leave check-in
           </Link>
@@ -91,9 +91,12 @@ function Header({ focused }: { focused: boolean }) {
                 </NavLink>
               ))}
             </nav>
-            <Link to="/check-in" viewTransition className={buttonClass('primary', 'ml-auto hidden md:inline-flex')}>
-              New check-in
-            </Link>
+            {/* On phones the tab bar has it. The wrapper hides it, because the button's own display would win. */}
+            <div className="ml-auto hidden md:block">
+              <Link to="/check-in" viewTransition className={buttonClass()}>
+                New check-in
+              </Link>
+            </div>
           </>
         )}
       </div>
