@@ -3,8 +3,8 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { PASSWORD_RULES } from '../auth/amplify'
 import { authErrorMessage } from '../auth/errors'
-import { AuthPage, Button, Field, Notice } from '../ui/kit'
-import { AuthIntro } from './AuthIntro'
+import { Button, Field, Notice } from '../ui/kit'
+import { AuthPage } from './AuthPage'
 
 export function SignUp() {
   const navigate = useNavigate()
@@ -29,7 +29,7 @@ export function SignUp() {
   }
 
   return (
-    <AuthPage title="Create your account" subtitle="We’ll email you a code to confirm the address is yours." intro={<AuthIntro />}>
+    <AuthPage title="Create your account" subtitle="We’ll email you a code to confirm the address is yours." intro>
       <form onSubmit={onSubmit} className="space-y-4">
         {error && <Notice tone="error">{error}</Notice>}
         <Field label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -43,13 +43,13 @@ export function SignUp() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
-        <Button type="submit" disabled={busy}>
+        <Button type="submit" disabled={busy} className="w-full">
           {busy ? 'Creating account…' : 'Create account'}
         </Button>
       </form>
-      <p className="mt-6 text-sm text-graphite-300">
+      <p className="mt-6 text-sm text-muted">
         Already have an account?{' '}
-        <Link to="/signin" className="text-signal hover:underline">
+        <Link to="/signin" className="font-medium text-accent underline-offset-4 hover:underline">
           Sign in
         </Link>
       </p>

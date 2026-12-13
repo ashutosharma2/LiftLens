@@ -121,9 +121,17 @@ My first instinct was to run the pose model in a Lambda. When I weighed it prope
 - Turned the flood risk into a guardrail: 1,000 or more API requests in 5 minutes runs the kill switch, minutes after a flood starts instead of hours later when the bill updates.
 - Tested it with a real burst of 1,300 requests. The API stopped within 2 minutes of the first request; I restored it from a reviewed plan, and wrote the restore steps down.
 
-### 14. Documented as I went
+### 14. Redesigned the app around the score ([ADR-011](adr/011-pages-around-the-score.md), [ADR-012](adr/012-anatomical-body-map.md))
 
-A system-design doc (requirements, capacity check, failure modes, threat model and the risks I accept), nine ADRs, an API contract, a scoring document, 15 architecture diagrams that mark what's built and what's planned, and a README.
+- Split one long History page into an overview, a progress page, a report per check-in and settings. There's still only one score, so the pages explain it instead of surrounding it with invented numbers.
+- Drew the score as a body: its shoulder line is exactly as many times wider than its waist line as the person's ratio.
+- Replaced the flat body map with a 3D anatomical figure that turns. It shows the change since the baseline, not the person's own body, and says so. Only the two measured parts are lit.
+- Kept every verdict on the server. The comparison says "no verdict" for pairs the server doesn't score.
+- Checked 14 screens at eight sizes, with the keyboard alone, with animations off and under the production security policy. A fake camera filming the 3D figure ran the whole check-in without using anyone's photo.
+
+### 15. Documented as I went
+
+A system-design doc (requirements, capacity check, failure modes, threat model and the risks I accept), twelve ADRs, an API contract, a scoring document, 15 architecture diagrams that mark what's built and what's planned, and a README.
 
 ## R: Results
 
@@ -134,11 +142,11 @@ A system-design doc (requirements, capacity check, failure modes, threat model a
   - A new outline method turned impossible readings in a cluttered room (0.64 to 1.08) into plausible ones (1.61 to 1.90), and each method keeps its own baseline so a method change never shows up as fake progress.
   - Every score shows its formula, its inputs and a one-sentence explanation.
   - The noise band comes from fresh repeat photos, and a change that looked better on old photos (a lower waist row) was rejected when it failed on new ones.
-- **Tested:** 93 TypeScript tests and 128 Python tests, run automatically on every pull request (the two photo parity tests skip there, since photos are never committed). The security tests include forged signatures, an edited user ID and expired tokens, and every validation rule in the API contract has a test.
+- **Tested:** 177 TypeScript tests and 128 Python tests, run automatically on every pull request (the two photo parity tests skip there, since photos are never committed). The security tests include forged signatures, an edited user ID and expired tokens, and every validation rule in the API contract has a test.
 - **Live backend:** a stranger can sign up with a verified email, save a measurement and read their history. The stored item holds exactly the ten designed fields: no photo, no email, no score. After the first (cold) request of about 1.5 to 2 seconds, requests take 1 to 19 ms.
 - **The whole chain works in a real browser:** the same photo measured 1.785 in the Python reference and 1.78 in the browser. A second check-in from the same session was correctly reported as "no clear change", and the camera light goes off as soon as the photo is taken.
 - **Alarms that act:** a burst of 1,300 requests stopped the API within 2 minutes. The 20 requests sent afterwards were refused and counted as throttles, not billed invocations, so a flood now costs about nothing.
-- **Decisions on record:** nine ADRs, each with the alternatives I rejected and why.
+- **Decisions on record:** twelve ADRs, each with the alternatives I rejected and why.
 
 ## T: Troubleshooting
 
@@ -333,3 +341,21 @@ Each entry gives the problem, its root cause, the fix, and what I took away from
 - *Cause:* concurrency limits how many requests run at once, not how many arrive. The API's address is public, and a request without a sign-in is rejected in 1 to 2 ms, so two slots can turn away about a thousand requests a second: roughly $15 to $20 a day in request charges, and AWS Budgets only updates a few times a day.
 - *Fix:* a flood alarm now runs the kill switch at 1,000 requests in 5 minutes. A real test burst stopped the API within 2 minutes, well inside the free million requests, and later requests were refused without being billed. Making the API accept only requests through CloudFront stays planned for M4 ([system design](system-design.md)).
 - *Lesson:* check what a limit actually limits before relying on it.
+
+**A countdown bar that never moved.**
+- *Problem:* the camera's 10-second countdown has a green bar that should shrink as time runs out. It stayed full.
+- *Cause:* Tailwind leaves an animation out of the built CSS unless something in the CSS uses it. This one was only used from a component, so it was dropped without any warning.
+- *Fix:* gave the animation a Tailwind name. I only noticed because I looked at a screenshot taken at 8 seconds.
+- *Lesson:* an animation that's missing doesn't cause an error. Look at the moving parts at two different moments.
+
+**A one-line effect that crashed the check-in.**
+- *Problem:* after adding "scroll to the top at each step", the check-in page stopped loading.
+- *Cause:* the effect was written without braces, so it returned whatever `scrollTo` returns. The types say nothing, but newer versions of Chrome return a promise, and React tried to run it as a clean-up function.
+- *Fix:* added the braces. Running the whole flow again caught it before it was committed.
+- *Lesson:* rerun the flow after a small fix too. The type checker only knows what the types claim.
+
+**The right words, in the wrong place.**
+- *Problem:* on phones, "Use photo" and "Retake" were below the screen after measuring, and on laptops the sign-in figure's "Shoulders" label was cut to "Shoulde".
+- *Cause:* each screen had only been looked at on one desktop size.
+- *Fix:* the photo now leaves room for the result, and the figure moves or shrinks to keep its labels in view, with a test for four tight sizes.
+- *Lesson:* check the smallest phone and a small laptop before calling a screen done.

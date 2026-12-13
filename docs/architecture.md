@@ -104,7 +104,7 @@ flowchart TB
     subgraph Screens["screens/"]
         Auth["SignIn · SignUp · Verify · ForgotPassword"]
         Layout["AppLayout<br/>signed-in guard"]
-        HistoryS["History"]
+        Pages["Overview · Progress · Report<br/>Settings"]
         CheckIn["CheckIn"]
         MeasureS["MeasureStep<br/>scan, result, Use photo"]
         SaveS["SaveStep<br/>3 photos, average, Save"]
@@ -123,20 +123,33 @@ flowchart TB
     end
 
     subgraph HistoryM["history/"]
-        Trend["trend.ts<br/>display helpers (pure)"]
-        Charts["TrendChart · Sparkline · BodyMap"]
+        Trend["trend.ts · report.ts · exportData.ts<br/>display helpers (pure)"]
+        Charts["TrendChart · BodyMap · CheckInRow"]
+    end
+
+    subgraph FigureM["figure/ · score/"]
+        Scan["ScanFigure<br/>a body drawn from the score"]
+        Body["BodyFigure<br/>anatomical figure (WebGL)"]
+        Gauge["ChangeGauge<br/>a change next to the noise band"]
     end
 
     subgraph Infra["auth/ · api/"]
+        Session["SessionProvider<br/>history and profile, loaded once"]
         Amplify["amplify.ts · session.ts<br/>Amplify Auth (SRP, token refresh)"]
         Client["client.ts<br/>API client"]
     end
 
     Auth --> Amplify
     Layout --> Amplify
-    HistoryS --> Client
-    HistoryS --> Trend
-    HistoryS --> Charts
+    Layout --> Session
+    Session --> Client
+    Pages --> Session
+    Pages --> Trend
+    Pages --> Charts
+    Pages --> Scan
+    Pages --> Gauge
+    Charts -- "body map" --> Body
+    MeasureS -- "baseline arm angle" --> Session
     CheckIn --> Flow
     CheckIn --> Camera
     CheckIn --> MeasureS
@@ -320,7 +333,7 @@ stateDiagram-v2
     }
     ready --> setup: Retake
     ready --> setup: Use photo 1 or 2 (step out of frame)
-    ready --> [*]: Use photo 3, then Save on SaveStep, then History
+    ready --> [*]: Use photo 3, then Save on SaveStep, then its Report
 ```
 
 ## 10. Measurement pipeline

@@ -18,6 +18,8 @@ LiftLens tracks one number: your shoulder-to-waist ratio, measured edge to edge 
 
 Each check-in takes three photos, stepping out of frame between them, and uses their average, because how you stand moves one photo's ratio by about 3% ([ADR-009](docs/adr/009-average-three-photos.md)). Your first check-in shows the ratio. Every later one shows the percent change since that first one, along with the formula, the inputs and a one-sentence explanation. A change within ±6.2% is reported as noise rather than progress; that band was calibrated from repeat photos measured by the app itself ([scoring](docs/scoring.md)). Photos the numbers can't be trusted on, like a sideways shot or arms touching the waist, get a retake with a reason instead of a number ([ADR-008](docs/adr/008-capture-checks-and-pose-matching.md)).
 
+The overview draws a body from your score, with the shoulders as many times wider than the waist as your ratio. Each check-in has a report with a figure you can turn, showing what was measured and what wasn't ([ADR-011](docs/adr/011-pages-around-the-score.md), [ADR-012](docs/adr/012-anatomical-body-map.md)).
+
 You're only ever compared with yourself. There's no "ideal body" and no comparison with other users. Running it costs $0 a month, and automatic guardrails stop the app if that ever changes.
 
 ## Status
@@ -97,12 +99,14 @@ The kill switch finds app resources by tag (`Project=LiftLens`, `Stack=app`), so
 | [007](docs/adr/007-pose-model-outline.md) | Body outline from the pose model; one baseline per method | The video-call segmenter measured furniture as the body in an ordinary room; different methods are different rulers, so scores never mix them |
 | [008](docs/adr/008-capture-checks-and-pose-matching.md) | Catch and guide bad photos; match the baseline's pose | Sideways, back, far-away and arms-touching photos gave confident wrong numbers; arm angle moved the ratio more than the noise band |
 | [009](docs/adr/009-average-three-photos.md) | Average three photos per check-in; keep the waist at 65% | Fresh photos showed one photo varies about 3%, from how you stand rather than the model; a lower waist row and bigger models didn't help |
+| [011](docs/adr/011-pages-around-the-score.md) | One figure and one score, with a page per check-in | There is only one score, so the pages explain it instead of adding numbers around it; verdicts still come only from the server |
+| [012](docs/adr/012-anatomical-body-map.md) | An anatomical figure for the body map, drawn from pictures | A 3D engine would be a large download for one picture; the figure shows the change since the baseline, never the person's own body |
 
 ## Repository layout
 
 | Path | Contents |
 |---|---|
-| `frontend/` | React + TypeScript + Vite app. `src/measure/` is the measurement engine and photo checks, `src/capture/` the camera and upload, `src/screens/` and `src/history/` the pages |
+| `frontend/` | React + TypeScript + Vite app. `src/measure/` is the measurement engine and photo checks, `src/capture/` the camera and upload, `src/screens/` and `src/history/` the pages, `src/figure/` the two bodies. The look is described in [DESIGN.md](frontend/DESIGN.md) |
 | `backend/api/` | Measurements API Lambda: token check, validation, DynamoDB, scores ([contract](docs/api.md)) |
 | `backend/scoring/` | Explainable scoring (Python) |
 | `backend/kill_switch/` | Cost kill-switch Lambda |
@@ -128,6 +132,8 @@ You need Node 26, Python 3.13 and Terraform 1.16, the same versions the checks u
 python3 -m venv backend/.venv && backend/.venv/bin/pip install pytest boto3 -r backend/api/requirements.txt
 for d in scoring api kill_switch; do (cd backend/$d && ../.venv/bin/python -m pytest); done
 ```
+
+To look around without an account, run `npm run dev` in `frontend/` and open `/preview.html`: the real screens with sample check-ins.
 
 The parity tests compare the TypeScript maths with the Python reference on real photos. Photos are never committed, so those tests skip unless you add your own to `dev/fixtures/` and run `dev/export_fixture.py` (see the script for setup).
 

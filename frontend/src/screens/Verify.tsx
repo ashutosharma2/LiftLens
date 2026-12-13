@@ -2,7 +2,8 @@ import { confirmSignUp, resendSignUpCode } from 'aws-amplify/auth'
 import { useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { authErrorMessage } from '../auth/errors'
-import { AuthPage, Button, Field, Notice } from '../ui/kit'
+import { Button, Field, Notice } from '../ui/kit'
+import { AuthPage } from './AuthPage'
 
 export function Verify() {
   const navigate = useNavigate()
@@ -55,10 +56,10 @@ export function Verify() {
           value={code}
           onChange={(e) => setCode(e.target.value)}
         />
-        <Button type="submit" disabled={busy}>
+        <Button type="submit" disabled={busy} className="w-full">
           {busy ? 'Confirming…' : 'Confirm'}
         </Button>
-        <Button type="button" variant="ghost" onClick={resend} disabled={!email}>
+        <Button type="button" variant="quiet" onClick={resend} disabled={!email} className="w-full">
           Send a new code
         </Button>
       </form>

@@ -13,3 +13,14 @@ npm run build   # type-check and production build
 
 - `models.ts` wraps the MediaPipe pose landmarker, which returns the joints and the body outline (browser only, [ADR-007](../docs/adr/007-pose-model-outline.md)).
 - `maths.ts` is pure functions on landmarks and mask rows, unit-tested without any model.
+
+`src/figure/` holds the two bodies:
+
+- `ScanFigure.tsx` draws a body from the ratio, row by row. It's the app's signature.
+- `BodyFigure.tsx` is the anatomical figure on the body map. `frames/` holds its pictures, `body.json` the numbers made with them, `bodyModel.ts` the maths and `bodyRenderer.ts` the WebGL drawing ([ADR-012](../docs/adr/012-anatomical-body-map.md)).
+
+`preview.html` runs the real screens with sample check-ins, in development only: `/preview.html?data=full#/check-ins/11`.
+
+## Credits
+
+The figure's muscles are adapted from [human-muscle-rig](https://github.com/robin38n/human-muscle-rig) © 2026 Robin Neubauer, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Adapted from [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/), © The Database Center for Life Science, licensed under CC Attribution 4.0 International. Changes: reposed, reshaped, fused and resculpted. Head made with MakeHuman (CC0).
