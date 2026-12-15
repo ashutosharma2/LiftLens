@@ -5,9 +5,9 @@ The M4 code is merged (ADR-010) and mostly applied, but AWS refused to create th
 
 1. When AWS confirms: `aws sso login --profile liftlens`, `backend/api/build.sh`, plan the app stack. Expect only the distribution, the bucket policy and the two CloudFront permissions on the API. Apply only after I've read the plan and said yes.
 2. `AWS_PROFILE=liftlens-deploy frontend/scripts/write-env.sh`, then `AWS_PROFILE=liftlens-deploy frontend/scripts/deploy.sh`.
-3. Test: the site loads, refreshing /history works, the API's own address answers 403, `/api/measurements` through CloudFront answers 401, and the .wasm files are served as `application/wasm`.
+3. Test: the site loads, refreshing /progress and /check-ins/1 works, the API's own address answers 403, `/api/measurements` through CloudFront answers 401, and the .wasm files are served as `application/wasm`.
 4. Subscribe the distribution to the flat-rate Free plan in the CloudFront console.
-5. A check-in on my phone, then the diagrams, README status and project story.
+5. A check-in on my phone, then the diagrams, README status and project story. It's also the first real photo through the redesigned check-in, and the first look at the 3D figure on a phone.
 
 Still open:
 - BACKLOG: side-on photos, flexed poses, body touching the frame edges, back photos as a feature.

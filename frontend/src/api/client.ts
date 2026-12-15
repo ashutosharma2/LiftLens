@@ -104,6 +104,8 @@ async function request<T>(deps: ApiDeps, init: RequestInit): Promise<T> {
   }
 
   if (response.status === 401) throw new SignedOutError()
+  // Refused by AWS before the API runs: the request didn't come through CloudFront (ADR-010).
+  if (response.status === 403) throw new ApiError(403, "LiftLens isn't reachable right now. Try again later.")
   if (response.status === 503) throw new ApiError(503, 'LiftLens is busy right now. Try again in a moment.')
 
   const body = await response.json().catch(() => ({}))
