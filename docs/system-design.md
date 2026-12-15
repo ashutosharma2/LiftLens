@@ -73,7 +73,8 @@
 | Guessing which emails have accounts | Cognito returns the same error whether or not an account exists | Handled |
 | Weak passwords | At least 12 characters with upper case, lower case and numbers | Partly: no MFA |
 | Password sent with the plain sign-in flow | The app uses SRP, so the password never leaves the browser; the plain flow is still enabled on the app client for command-line smoke tests | Open, in the backlog |
-| Token theft from the browser | Tokens live in the browser's storage. There are no third-party scripts and React escapes what it renders. A Content Security Policy header from CloudFront would add a layer (backlog) | Partly |
+| Token theft from the browser | Tokens live in the browser's storage. There are no third-party scripts, React escapes what it renders, and a Content Security Policy in the built page lets scripts come only from LiftLens and connect only to the API and Cognito, so an injected script couldn't send a token anywhere ([ADR-010](adr/010-cloudfront-hosting.md)) | Handled |
+| A library sending data out of the browser | MediaPipe's library includes a usage logger that can post to Google. The Content Security Policy refuses that connection | Handled |
 | Stolen AWS access | Sign-in through IAM Identity Center with short-lived sessions and no access keys; the root user has MFA and no keys; the budget action can lock the deploy role | Partly: the sign-in permission set is broad (section 5) |
 | Tampered CI or dependencies | Actions pinned to exact commits, a read-only workflow with no AWS credentials, required checks on `main`, installs from the lockfile | Handled for CI; dependency updates are reviewed by hand |
 | Secrets or photos in the public repo | Terraform state, variable files, `.env` files, photos and model files are ignored by Git; a local hook blocks photo files; workflows print nothing account-specific | Handled |

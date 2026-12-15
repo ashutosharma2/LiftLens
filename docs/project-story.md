@@ -359,3 +359,9 @@ Each entry gives the problem, its root cause, the fix, and what I took away from
 - *Cause:* each screen had only been looked at on one desktop size.
 - *Fix:* the photo now leaves room for the result, and the figure moves or shrinks to keep its labels in view, with a test for four tight sizes.
 - *Lesson:* check the smallest phone and a small laptop before calling a screen done.
+
+**A library could send usage data to Google.**
+- *Problem:* while listing every address the built app talks to, for the Content Security Policy, `odml.pa.googleapis.com` turned up inside the bundle.
+- *Cause:* MediaPipe's library creates a usage logger for every task, which can post batches of events to Google every 60 seconds. Watching the network for over a minute while measuring showed nothing sent, but that only proves one quiet run.
+- *Fix:* the policy lets the page connect only to the API and Cognito, so the browser refuses that address whatever the library tries. Checked in a production build: the logging request was blocked, and measuring still gave the same numbers.
+- *Lesson:* "photos never leave the device" covers what my code sends; to be sure of the libraries too, make the browser enforce it.
