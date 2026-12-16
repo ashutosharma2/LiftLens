@@ -287,12 +287,27 @@ Calibration runs through the app from now on, because the browser and the Python
 | Arms touching the waist | 5 of 17 relaxed photos on 2026-12-11 | Rejects the photo |
 | Hand at the shoulder | One mirror selfie read 1.99 against about 1.8 | Rejects the photo |
 | Clutter and dark furniture | Selfie segmenter read 0.74 to 1.06 against 1.78 | Fixed by using the pose model's mask (ADR-007) |
-| Browser vs Python reference | -8.3% to +7.4% per photo on the same photos | Calibrate in the app only; the cause is still open |
+| Browser vs Python reference | -8.3% to +7.4% per photo on the same photos, mostly from running the model on the GPU instead of the CPU (see below) | Calibrate in the app only |
 | One 2D view | Unknown | Not handled: a front photo can't see depth, so a thicker or thinner waist front to back doesn't show |
 | Camera lens and distance | Unknown | Not handled: wide front cameras stretch whatever is closest to them |
 | Clothing at the waist row | Unknown | Not handled: a loose waistband widens the outline |
 
 The arm-angle check is the one that gets in the way at later check-ins. It asks for a precision that's hard to feel: 4° is invisible in a mirror, and relaxed arms wandered more than ±2.8° between sessions (the 2026-10-17 photos would have needed ±7.2°). Possible changes were tested on the calibration photos in the [pose model review](pose-model-review.md). The first one chosen is a live guide in the camera view, so the pose gets fixed before the photo is taken rather than after.
+
+### Why the browser and Python disagree
+
+The browser and the Python reference run the same MediaPipe version (1.1.0) and the same model file, yet read some photos up to 8% apart. On 2026-12-16 the 17 photos from 2026-12-11 were measured with one ingredient swapped at a time: Python measured the browser's exact pixels, the browser measured OpenCV's exact pixels, and the browser also ran with its colour conversion switched off and found the joints on its CPU.
+
+| Changed on its own | Ratio difference per photo | Joints moved |
+|---|---|---|
+| GPU instead of CPU, same pixels | 3.4% to 4.5% on average, and most of the photos where one side found the gap between arm and waist and the other didn't | 7.5 px |
+| The browser converting the iPhone's wide-colour profile, which OpenCV ignores | About 1.7% | 4.5 px |
+| Browser canvas resize instead of OpenCV's `INTER_AREA` | About 1% | Less than the colour change |
+| The browser's CPU instead of Python's, same pixels | None | 0.01 px |
+
+So the browser itself matches Python, and the GPU accounts for most of the gap. The probable reasons are lower-precision maths on the GPU and different image sampling when the body is cropped to 256 px; neither is confirmed. Neither side is more accurate or steadier: on the 8 photos every setup measured, the spread was 3.2% to 4.6% in all of them and the averages were within 1.5%. Switching setups changes each photo's wobble rather than shifting every photo the same way. Version 1.1.0 can't return the mask on the browser's CPU, so the mask comparison used Python's CPU, which matched the browser's CPU joints exactly.
+
+Every check-in and the calibration run on the browser's GPU, so they stay comparable with each other. Whether a phone's GPU reads photos like a laptop's hasn't been tested yet.
 
 ## Where it all lives
 
