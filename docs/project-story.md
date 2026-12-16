@@ -332,7 +332,7 @@ Each entry gives the problem, its root cause, the fix, and what I took away from
 
 **The calibration script and the app disagreed.**
 - *Problem:* the first saved three-photo check-in read 1.591, 1.534 and 1.638 for three photos the Python script had measured at 1.700, 1.673 and 1.663.
-- *Cause:* the thresholds had been calibrated with the Python reference, not with the app. Running all 28 calibration photos through the app's own code showed it's repeatable, but it differs from Python by up to 8% per photo and asks for retakes on different photos. The app runs the model on the GPU in the browser and the script on the CPU; the exact cause is still open.
+- *Cause:* the thresholds had been calibrated with the Python reference, not with the app. Running all 28 calibration photos through the app's own code showed it's repeatable, but it differs from Python by up to 8% per photo and asks for retakes on different photos. Swapping one ingredient at a time later showed most of it is the GPU: on identical pixels the browser's GPU moved a photo's ratio 3% to 4.5% from the CPU, the browser's handling of the iPhone's colour profile added about 1.7%, and the resize method only about 1%.
 - *Fix:* recalibrated from the app's own readings (±6.2% instead of ±5.1%) and added a dev-only calibration page, so future thresholds come from what users actually run.
 - *Lesson:* calibrate the thing users run, not a reference that is supposed to match it.
 
