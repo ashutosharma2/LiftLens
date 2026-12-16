@@ -12,6 +12,7 @@ Still open from M4:
 - A check-in on my phone through the live site, then the diagrams, README status and project story. It's also the first real photo through the redesigned check-in, and the first look at the 3D figure on a phone.
 
 Still open:
+- Phone GPU check: the 17 calibration photos through `calibrate.html` on my phone, both as the laptop's exact resized pixels and as the original files, compared with the laptop's readings. If the phone reads differently, a baseline on one device and a check-in on another adds wobble.
 - BACKLOG: side-on photos, flexed poses, body touching the frame edges, back photos as a feature.
 
 Done when: on a phone, the guide shows what to fix before the countdown, and photos pass the checks on the first try more often than they do now.

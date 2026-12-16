@@ -9,8 +9,9 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react(), tailwindcss(), contentSecurityPolicy()],
     server: {
-      // In development, forward /api/* to the API's Function URL. In production
-      // CloudFront serves the same /api/* path, so the app's code doesn't change.
+      // In development, forward /api/* through CloudFront (write-env.sh points
+      // LIFTLENS_API_URL at the site). In production CloudFront serves the same
+      // /api/* path, so the app's code doesn't change.
       proxy: env.LIFTLENS_API_URL
         ? { '/api': { target: env.LIFTLENS_API_URL, changeOrigin: true } }
         : undefined,

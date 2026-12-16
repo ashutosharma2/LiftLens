@@ -1,8 +1,9 @@
 // The dev-only calibration page (calibrate.html). Runs repeat photos through
 // the app's own measuring code, exactly as a check-in does, and prints the
 // noise threshold and pose tolerance they give (docs/scoring.md). The Python
-// reference measures some photos up to 8% differently, so thresholds come from
-// here. Photos stay in the browser.
+// reference measures some photos up to 8% differently, mostly because it runs
+// the model on the CPU and the app on the GPU, so thresholds come from here.
+// Photos stay in the browser.
 import "../index.css";
 import { fileToCanvas } from "../capture/photo";
 import { noiseThreshold, poseTolerance } from "../measure/calibration";
@@ -13,9 +14,19 @@ import { PHOTOS_PER_CHECKIN } from "../measure/photoSet";
 const input = document.querySelector<HTMLInputElement>("#photos")!;
 const out = document.querySelector<HTMLPreElement>("#out")!;
 
+/** The GPU and browser doing the measuring. A GPU reads photos differently from a CPU, and maybe from another GPU, so label the readings. */
+function deviceName(): string {
+  const gl = document.createElement("canvas").getContext("webgl2");
+  if (!gl) return `no WebGL 2 | ${navigator.userAgent}`;
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  const gpu: unknown = gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
+  gl.getExtension("WEBGL_lose_context")?.loseContext();
+  return `${String(gpu)} | ${navigator.userAgent}`;
+}
+
 async function measure(files: File[]): Promise<string> {
   const models = await preloadModels();
-  const lines: string[] = [];
+  const lines: string[] = [`device: ${deviceName()}`, ""];
   const ratios: number[] = [];
   const angles: number[] = [];
   for (const file of files) {
