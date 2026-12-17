@@ -293,14 +293,23 @@ export function shoulderShare(m: FrontMeasurements, width: number): number {
   return m.shoulderWidthPx / width;
 }
 
-/** Upper arms' angle from straight down (shoulder to elbow), averaged over both arms, in degrees. */
-export function upperArmAngleDeg(landmarks: Landmark[], width: number, height: number): number {
+/** Each upper arm's angle from straight down (shoulder to elbow), in degrees. Left and right are the person's own. */
+export function upperArmAnglesDeg(landmarks: Landmark[], width: number, height: number): { left: number; right: number } {
   const angle = (shoulder: number, elbow: number) => {
     const s = toPx(landmarks[shoulder], width, height);
     const e = toPx(landmarks[elbow], width, height);
     return Math.abs((Math.atan2(e.x - s.x, e.y - s.y) * 180) / Math.PI);
   };
-  return (angle(LANDMARK.LEFT_SHOULDER, LANDMARK.LEFT_ELBOW) + angle(LANDMARK.RIGHT_SHOULDER, LANDMARK.RIGHT_ELBOW)) / 2;
+  return {
+    left: angle(LANDMARK.LEFT_SHOULDER, LANDMARK.LEFT_ELBOW),
+    right: angle(LANDMARK.RIGHT_SHOULDER, LANDMARK.RIGHT_ELBOW),
+  };
+}
+
+/** Upper arms' angle from straight down (shoulder to elbow), averaged over both arms, in degrees. */
+export function upperArmAngleDeg(landmarks: Landmark[], width: number, height: number): number {
+  const { left, right } = upperArmAnglesDeg(landmarks, width, height);
+  return (left + right) / 2;
 }
 
 /**

@@ -5,6 +5,7 @@ import { BodyOutline } from '../capture/BodyOutline'
 import { openCamera, stopCamera } from '../capture/camera'
 import { startCountdown } from '../capture/countdown'
 import { cameraOn, COUNTDOWN_SECONDS, initialPhase, next, PROBLEM_MESSAGE, type CaptureProblem } from '../capture/flow'
+import { LiveGuide } from '../capture/LiveGuide'
 import { fileToCanvas, frameToCanvas } from '../capture/photo'
 import { PhotoCount } from '../capture/PhotoCount'
 import { SetupDiagram } from '../capture/SetupDiagram'
@@ -261,11 +262,13 @@ export function CheckIn() {
               onLoadedMetadata={(e) => setVideoAspect(e.currentTarget.videoWidth / e.currentTarget.videoHeight)}
               className="h-full w-full -scale-x-100 object-cover"
             />
-            {/* Thick, shadowed outline and a big corner number: readable from about 2 m away. */}
-            <BodyOutline
-              lineWidth={counting ? 1.6 : 1.2}
-              className={`drop-shadow-[0_0_3px_rgb(0_0_0_/_0.8)] transition-colors duration-500 ${counting ? 'text-accent' : 'text-ink'}`}
-            />
+            {/* Thick, shadowed outline and a big corner number: readable from about 2 m away.
+                During the countdown the live guide colours the outline and draws the arms. */}
+            {counting ? (
+              <LiveGuide videoRef={videoRef} />
+            ) : (
+              <BodyOutline lineWidth={1.2} className="text-ink drop-shadow-[0_0_3px_rgb(0_0_0_/_0.8)] transition-colors duration-500" />
+            )}
             {phase.kind === 'opening' && <Overlay>Starting camera…</Overlay>}
             {counting && (
               <>

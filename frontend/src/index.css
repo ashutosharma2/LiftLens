@@ -3,8 +3,9 @@
 
 /*
  * Design tokens. The accent is kept for what was measured and for the main
- * action; everything else stays in the green-black neutrals. Amber only ever
- * means a flagged check-in.
+ * action; everything else stays in the green-black neutrals. Amber means a
+ * flagged check-in, except in the live pose guide, where amber and orange say
+ * how far the arms are from the baseline pose.
  */
 @theme {
   --font-sans: 'Inter Variable', system-ui, sans-serif;
@@ -20,6 +21,9 @@
   --color-deep: #398f70;
   --color-flag: #e7b35a;
   --color-error: #f28b7a;
+  /* Live pose guide: a small move away, and a bigger one. */
+  --color-near: #f2c14e;
+  --color-far: #f2762e;
 
   /* Numerals big enough to read as the subject of the page. */
   --text-score: clamp(6.5rem, 19vw, 14rem);

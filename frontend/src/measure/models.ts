@@ -29,19 +29,61 @@ export const PERSON_VALUE = 1;
  */
 export const PERSON_CONFIDENCE = 0.5;
 
+/**
+ * What the one pose model is set up for: photos, with the person mask the
+ * measuring needs, or camera frames for the live guide, joints only.
+ */
+export type ModelMode = "photo" | "video";
+
+const MODE_OPTIONS = {
+  // The pose model's own outline: it separates a person from dark furniture
+  // far better than the selfie segmenter did (ADR-007).
+  photo: { runningMode: "IMAGE", outputSegmentationMasks: true },
+  // The guide only needs joints, and frames come many times a second.
+  video: { runningMode: "VIDEO", outputSegmentationMasks: false },
+} as const;
+
 export async function loadModels(paths: ModelPaths): Promise<Models> {
   const fileset = await FilesetResolver.forVisionTasks(paths.wasmBase);
   const pose = await PoseLandmarker.createFromOptions(fileset, {
     // GPU: on the CPU delegate, tasks-vision 1.1.0 aborts when returning the
     // segmentation mask ("Check failed: 1 == ChannelSize() (1 vs. 4)").
     baseOptions: { modelAssetPath: paths.poseModel, delegate: "GPU" },
-    runningMode: "IMAGE",
     numPoses: 1,
-    // The pose model's own outline: it separates a person from dark furniture
-    // far better than the selfie segmenter did (ADR-007).
-    outputSegmentationMasks: true,
+    ...MODE_OPTIONS.photo,
   });
   return { pose };
+}
+
+/** Each model's mode (null while a switch is under way or after one failed) and the queue of switches. */
+const modes = new WeakMap<Models, { mode: ModelMode | null; queue: Promise<void> }>();
+
+/**
+ * Switches the pose model between photos and camera frames, one switch at a
+ * time and in the order asked, so the live guide doesn't need a second copy.
+ * Resolves once the model is in that mode.
+ */
+export function setMode(models: Models, mode: ModelMode): Promise<void> {
+  let state = modes.get(models);
+  if (!state) {
+    state = { mode: "photo", queue: Promise.resolve() };
+    modes.set(models, state);
+  }
+  const switchState = state;
+  const switched = switchState.queue.then(async () => {
+    if (switchState.mode === mode) return;
+    switchState.mode = null;
+    await models.pose.setOptions(MODE_OPTIONS[mode]);
+    switchState.mode = mode;
+  });
+  // A failed switch rejects for its caller but doesn't block the next one, which re-applies its options.
+  switchState.queue = switched.catch(() => {});
+  return switched;
+}
+
+function modeOf(models: Models): ModelMode | null {
+  const state = modes.get(models);
+  return state ? state.mode : "photo";
 }
 
 type ImageInput = HTMLImageElement | HTMLCanvasElement | ImageBitmap;
@@ -66,8 +108,9 @@ export function preloadModels(paths: ModelPaths = DEFAULT_MODEL_PATHS): Promise<
   return shared;
 }
 
-/** Joints and outline of the first person found, or null if nobody was detected. */
+/** Joints and outline of the first person found, or null if nobody was detected. Needs photo mode. */
 export function detectPerson(models: Models, image: ImageInput): Person | null {
+  if (modeOf(models) !== "photo") throw new Error("Pose model isn't set up for photos: await setMode(models, 'photo') first");
   const result = models.pose.detect(image);
   try {
     const landmarks = result.landmarks[0];
@@ -82,6 +125,20 @@ export function detectPerson(models: Models, image: ImageInput): Person | null {
     }
     const maskWidth = mask.width;
     return { landmarks, maskRowAt: (y) => person.subarray(y * maskWidth, (y + 1) * maskWidth) };
+  } finally {
+    result.close();
+  }
+}
+
+/**
+ * Joints of the first person in a camera frame, or null if nobody was found or
+ * the model isn't in video mode yet. Timestamps (ms) must keep increasing.
+ */
+export function detectJoints(models: Models, frame: HTMLVideoElement, timestampMs: number): Landmark[] | null {
+  if (modeOf(models) !== "video") return null;
+  const result = models.pose.detectForVideo(frame, timestampMs);
+  try {
+    return result.landmarks[0] ?? null;
   } finally {
     result.close();
   }

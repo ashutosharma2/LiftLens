@@ -1,6 +1,6 @@
 # Pose model review: what to change in the measuring
 
-- Status: Review done, nothing built yet. First change chosen: a live pose guide in the camera view.
+- Status: Review done. First change chosen: a live pose guide in the camera view, being built in steps ([ADR-013](adr/013-live-pose-guide.md)).
 - Date: 2026-12-16
 
 How the current method works is in [how-measuring-works.md](how-measuring-works.md).
