@@ -100,7 +100,7 @@ The kill switch finds app resources by tag (`Project=LiftLens`, `Stack=app`), so
 | [010](docs/adr/010-cloudfront-hosting.md) | Host the app on CloudFront's Free plan, with the API behind it | A free HTTPS address for phones with no overage charges, and an API that answers only CloudFront's signed requests |
 | [011](docs/adr/011-pages-around-the-score.md) | One figure and one score, with a page per check-in | There is only one score, so the pages explain it instead of adding numbers around it; verdicts still come only from the server |
 | [012](docs/adr/012-anatomical-body-map.md) | An anatomical figure for the body map, drawn from pictures | A 3D engine would be a large download for one picture; the figure shows the change since the baseline, never the person's own body |
-| [013](docs/adr/013-live-pose-guide.md) | A live pose guide during the countdown | Most retakes came from the arm angle; the guide shows it in colour while there's time to fix it, and the photo's own checks still decide |
+| [013](docs/adr/013-live-pose-guide.md) | A live pose guide during the countdown, and no retakes for the arm angle | Most retakes came from the arm angle; the guide shows it in colour while there's time to fix it, and a photo that's still off is kept with its check-in unscored |
 
 ## Repository layout
 

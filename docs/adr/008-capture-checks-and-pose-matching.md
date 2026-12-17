@@ -1,6 +1,6 @@
 # ADR-008: Catch and guide bad photos; match the baseline's pose
 
-- Status: Accepted
+- Status: Accepted. The pose rule after the first check-in changed on 2026-12-17: a photo outside the tolerance is kept and its check-in isn't scored ([ADR-013](013-live-pose-guide.md))
 - Date: 2026-10-17
 
 ## Scenario
@@ -39,7 +39,7 @@ Alternatives considered:
 ## Result
 
 - Every failure seen during calibration now gets a specific message instead of a number.
-- The ±2° pose tolerance was a placeholder until it was calibrated from same-session repeat photos with the noise band's recipe (2 × the gap's SD, rounded up). At about 1.3% per degree, ±5° would have let through ±6 to 7% of fake change. **Update, 2026-12-11:** calibrated to ±2.8°, compared with the baseline check-in's mean angle, now that a check-in averages three photos ([ADR-009](009-average-three-photos.md)).
+- The ±2° pose tolerance was a placeholder until it was calibrated from same-session repeat photos with the noise band's recipe (2 × the gap's SD, rounded up). At about 1.3% per degree, ±5° would have let through ±6 to 7% of fake change. **Update, 2026-12-11:** calibrated to ±2.8°, compared with the baseline check-in's mean angle, now that a check-in averages three photos ([ADR-009](009-average-three-photos.md)). **Update, 2026-12-17:** after the first check-in a photo outside ±2.8° is no longer a retake. It's kept, and the server, which now applies the rule itself, leaves the whole check-in out of progress ([ADR-013](013-live-pose-guide.md)).
 - A user's first check-in under this method becomes the new baseline and pose reference; earlier check-ins are labelled "earlier method".
 - Laptop webcams produce landscape frames, so the app's own camera capture only works on a phone held upright. Phones are the target, so this is accepted.
 

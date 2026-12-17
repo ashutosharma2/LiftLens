@@ -1,6 +1,6 @@
 # ADR-013: A live pose guide during the countdown
 
-- Status: Accepted. Step 1 of 4 built (the arm angle)
+- Status: Accepted. Steps 1 and 3 of 4 built (the arm-angle guide, and off-angle photos kept without a score)
 - Date: 2026-12-17
 
 ## Scenario
@@ -26,9 +26,18 @@ Most retakes came from the arm-angle check. A photo more than ±2.8° from the b
 Decided for the later steps:
 
 - Step 2: the gap between arms and waist, facing the camera and framing as live signals, and the outline's arms drawn at the baseline angle.
-- Step 3: a photo that measures fine but falls outside ±2.8° is saved with each arm's angle, and the whole check-in is left out of progress instead of asking for a retake. Until then it's still a retake.
+- Step 3: a photo that measures fine but falls outside ±2.8° is saved with each arm's angle, and the whole check-in is left out of progress instead of asking for a retake. Built on 2026-12-17, before step 2, because the retakes were the problem; see below.
 - Step 4: optional short spoken cues, using a voice on the device.
 - A photo that can't be measured stays a retake. No waist width is made up.
+
+Step 3, as built:
+
+- The photo screen still says how far the arms are from the baseline's and which way to move them, but offers "Use photo" next to Retake. The check-in is then saved flagged: listed with its ratio, never scored.
+- The server decides, not the app. When it scores the history it compares every photo's stored arm angle with the baseline's mean, with the same ±2.8° (`POSE_TOLERANCE_DEG` in `backend/scoring/score.py`). A check-in with a photo outside it gets the flagged status with its own explanation, naming the photo furthest off. It's skipped for the change since the previous check-in too. The server already recomputed every ratio rather than trusting the app, and this keeps it that way.
+- It reuses the flagged status instead of adding a new one. Every trend, report and export already leaves flagged check-ins out, so an off-angle check-in can't slip into a score through a screen that wasn't updated. The Overview tells the two reasons apart by the shoulder check, which passes for an off-angle check-in.
+- Each photo now also sends each arm's angle, the two halves of the shoulder width (torso centre to each outer edge) and the torso's tilt. They're optional in the API, so an older copy of the app still saves. They're there so a tested correction for each side could score these check-ins later ([sweep plan](../arm-angle-sweep.md)).
+- The first check-in keeps its 5° to 35° range as a retake: with no baseline there's nothing to compare with, and it rules out arms held flat or far out.
+- Check-ins saved before this all passed the same ±2.8° check in the app, so none of their scores change.
 
 Alternatives considered:
 
@@ -47,3 +56,10 @@ Measured on 2026-12-17 in the browser on the laptop's GPU, with the 17 calibrati
 - With a simulated camera (a calibration photo squeezed or stretched sideways to change the arm angle), green, amber, orange, the arrows and the ring all showed as intended, at laptop and phone widths, and the photo measured normally afterwards.
 - Not tried on a real phone yet. The camera needs HTTPS, so that means the live site.
 - In video mode MediaPipe warns that it projects landmarks for a square region without the image size (`landmark_projection_calculator`). That may explain part of the live-photo difference; not investigated yet.
+- The first check-in after the deploy, on the laptop, was turned away again: 14.5° against 10.3°. The guide only runs with the app's own camera, so an uploaded photo never gets it. That retake is what step 3 removes.
+
+Step 3, checked on 2026-12-17:
+
+- Tests: the server keeps an off-angle check-in, flags it with the angles, never makes it the baseline, and skips it in the change since the previous check-in; a doubtful shoulder outline keeps its own explanation. The API accepts the new optional numbers in range and refuses anything else, and the largest possible request is 1,228 bytes against a 2,048 byte limit.
+- In the browser on the preview page, a calibration photo stretched sideways read 16.6° against a sample baseline of 10.2°: amber number and lines, the new message, and "Use photo". With two normal photos the save screen explained the flag and offered "Save flagged", at laptop and phone widths. The Overview showed the new explanation, and the trend left the check-in out.
+- Not yet run against the deployed API: that needs the API deployed first, then the site.

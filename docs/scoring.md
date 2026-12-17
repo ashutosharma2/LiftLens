@@ -31,6 +31,7 @@ LiftLens tracks this number; it does not judge it against an "ideal" value such 
 | Second check-in on | `progress_result` | `(current - baseline) / baseline × 100`, where `baseline` is the ratio of the first `ok` check-in measured with the same method |
 | Every `ok` check-in after the first | `since_previous_result` | `(current - previous) / previous × 100`, where `previous` is the last `ok` check-in of the same method before it; shown as "since last check-in" |
 | Flagged check-in (a photo's shoulder check failed) | `flagged_result` | Not scored; shown greyed out and never used as the baseline |
+| Check-in with a photo's arms more than 2.8° from the baseline's mean angle | `off_pose_result` | Not scored, same as a flagged check-in; the explanation names the angles ([ADR-013](adr/013-live-pose-guide.md)) |
 
 Every result returns:
 
@@ -90,7 +91,7 @@ The current value is ±6.2%, calibrated on 2026-12-11 for method `2026-10-posema
 
 The 2026-10-17 session, measured in the app, gives 3.44% and ±5.7%.
 
-**Pose tolerance.** The same recipe on the photos' arm angles sets how far a photo may be from the baseline check-in's mean angle: an SD of 0.988° gives 2 × 1.414 × 0.988 = 2.795° → **±2.8°**. On 17 October the arms varied from 7.8 to 16.5°, which would give ±7.2°, so holding the same pose matters.
+**Pose tolerance.** The same recipe on the photos' arm angles sets how far a photo may be from the baseline check-in's mean angle: an SD of 0.988° gives 2 × 1.414 × 0.988 = 2.795° → **±2.8°**. On 17 October the arms varied from 7.8 to 16.5°, which would give ±7.2°, so holding the same pose matters. The server applies it when scoring: a check-in with a photo outside it is kept with its arm angles but not scored, because the arm angle moves the ratio about 1% per degree. A tested correction could score those later ([sweep plan](arm-angle-sweep.md)).
 
 **History.** The first calibration (2026-10-15, method `2026-10-posemask-v1`, one photo per check-in) measured an SD of only 0.83% and gave ±2.4%. Both later sessions measured about 3.1%, so that session was the odd one out.
 

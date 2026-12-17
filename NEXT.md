@@ -1,11 +1,14 @@
 # Next session: one task
 
-**The live pose guide, step 2**
-Step 1 is built ([ADR-013](docs/adr/013-live-pose-guide.md)): during the countdown the outline and arms turn green, amber or orange against my baseline's arm angle, an arrow shows which arm to move, and a green ring means ready. Step 2 adds the rest of the signals from my design.
+**Deploy step 3 of the guide, then the arm-angle sweep**
+Step 3 is built ([ADR-013](docs/adr/013-live-pose-guide.md)): from the second check-in on, a photo whose arms are more than ±2.8° from my baseline's is kept, and the server leaves that check-in out of progress instead of the app asking for a retake. Each photo now also sends each arm's angle, the two shoulder halves and the torso's tilt.
 
-1. Try step 1 on my phone through the live site once it's merged and deployed, iOS Safari included: does it stay smooth, can I read it from 2 m, and does its colour match what the photo's check then says?
-2. Agree how to read the gap between arms and waist live (from the joints, or the mask if a phone keeps up), plus facing the camera and framing, and set their limits on the 28 calibration photos.
-3. Draw the outline's arms at my baseline angle.
+1. Deploy the API first (Terraform plan, reviewed, then apply), because the live API refuses fields it doesn't know. Then the site.
+2. On the live site: a check-in with my arms off on purpose saves flagged with the angles in its explanation, and a normal one still scores.
+3. Make `calibrate.html` print each photo's per-side numbers, then take session A of the [arm-angle sweep](docs/arm-angle-sweep.md): about 18 photos at 8° to 30° in a random order.
+4. Try the guide on my phone through the live site, iOS Safari included: smooth, readable from 2 m, and does its colour match what the photo's check says?
+
+After that: session B of the sweep on another day, then the fit; and step 2 of the guide (arm to waist gap, facing, framing, ghost arms).
 
 Still open from M4:
 - Subscribe the distribution to the flat-rate Free plan in the CloudFront console.
@@ -15,7 +18,7 @@ Still open:
 - Phone GPU check: Safari's own code is done in the iPhone simulator (it matches Chrome on the same pixels; its resize moves a photo up to 3.4%). Still to do: the 17 calibration photos through `calibrate.html` on my phone as the laptop's exact resized pixels (`dev/fixtures/liftlens-phone-test.zip`), compared with the laptop's readings. If the phone reads differently, a baseline on one device and a check-in on another adds wobble.
 - BACKLOG: side-on photos, flexed poses, body touching the frame edges, back photos as a feature.
 
-Done when: on a phone, the guide shows all four signals during the countdown, and photos pass the checks on the first try more often than they do now.
+Done when: an off-angle check-in saves flagged on the live site without a retake, and session A of the sweep is measured through the app.
 
 ## End of every milestone
 - Update README.md (status table, key decisions) and docs/architecture.md (all diagrams; solid = built, dashed = planned).
