@@ -11,6 +11,7 @@ import {
   torsoCenterX,
   torsoPoints,
   upperArmAngleDeg,
+  upperArmAnglesDeg,
   isBackView,
   isSideways,
   waistRowY,
@@ -225,5 +226,18 @@ describe("photo checks", () => {
       });
     expect(upperArmAngleDeg(arms(0, 0.2), 100, 100)).toBeCloseTo(0);
     expect(upperArmAngleDeg(arms(0.2, 0.2), 100, 100)).toBeCloseTo(45);
+  });
+
+  it("measures each upper arm on its own, and their average is the arm angle", () => {
+    const landmarks = landmarksWith({
+      [LANDMARK.LEFT_SHOULDER]: { x: 0.7, y: 0.2 },
+      [LANDMARK.RIGHT_SHOULDER]: { x: 0.3, y: 0.2 },
+      [LANDMARK.LEFT_ELBOW]: { x: 0.9, y: 0.4 }, // 45° out
+      [LANDMARK.RIGHT_ELBOW]: { x: 0.3, y: 0.4 }, // hanging straight down
+    });
+    const { left, right } = upperArmAnglesDeg(landmarks, 100, 100);
+    expect(left).toBeCloseTo(45);
+    expect(right).toBeCloseTo(0);
+    expect(upperArmAngleDeg(landmarks, 100, 100)).toBeCloseTo(22.5);
   });
 });

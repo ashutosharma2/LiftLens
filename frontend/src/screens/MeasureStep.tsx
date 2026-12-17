@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useSession } from '../auth/sessionContext'
 import { PhotoView, Stage, StageLayout } from '../capture/Stage'
 import { assess, outcomeMessage, type Outcome } from '../measure/checkin'
-import { detectPerson, PERSON_VALUE, preloadModels } from '../measure/models'
+import { detectPerson, PERSON_VALUE, preloadModels, setMode } from '../measure/models'
 import { PHOTOS_PER_CHECKIN, type AcceptedPhoto } from '../measure/photoSet'
 import { Button, Notice } from '../ui/kit'
 import { RollingNumber } from '../ui/RollingNumber'
@@ -57,6 +57,8 @@ export function MeasureStep({
     ;(async () => {
       try {
         const models = await preloadModels()
+        // The live guide switches the model to camera frames during the countdown; switch it back first.
+        await setMode(models, 'photo')
         show('pose')
         await nextFrame()
         const person = detectPerson(models, photo)
