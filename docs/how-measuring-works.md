@@ -62,7 +62,7 @@ An uploaded photo is decoded with `createImageBitmap(file, { imageOrientation: '
 
 ### Shrinking
 
-Either way, the image is drawn onto a canvas whose longest side is at most 2,048 px, keeping its shape and never enlarging. The browser's high-quality smoothing does the downscaling.
+Either way, the image is drawn onto a canvas whose longest side is at most 2,048 px, keeping its shape and never enlarging. The browser's high-quality smoothing does the downscaling, and each browser does it its own way: Safari's version moves a photo's ratio up to 3.4% from Chrome's ([Safari on iOS](#safari-on-ios)).
 
 Two reasons for the limit ([ADR-007](adr/007-pose-model-outline.md)):
 
@@ -307,7 +307,20 @@ The browser and the Python reference run the same MediaPipe version (1.1.0) and 
 
 So the browser itself matches Python, and the GPU accounts for most of the gap. The probable reasons are lower-precision maths on the GPU and different image sampling when the body is cropped to 256 px; neither is confirmed. Neither side is more accurate or steadier: on the 8 photos every setup measured, the spread was 3.2% to 4.6% in all of them and the averages were within 1.5%. Switching setups changes each photo's wobble rather than shifting every photo the same way. Version 1.1.0 can't return the mask on the browser's CPU, so the mask comparison used Python's CPU, which matched the browser's CPU joints exactly.
 
-Every check-in and the calibration run on the browser's GPU, so they stay comparable with each other. Whether a phone's GPU reads photos like a laptop's hasn't been tested yet.
+Every check-in and the calibration run on the browser's GPU, so they stay comparable with each other.
+
+### Safari on iOS
+
+On 2026-12-17 the same 17 photos went through `calibrate.html` in Safari on iOS 27.2, in the iPhone simulator on the same Mac. The simulator draws with the Mac's GPU, so this tests Safari's own code, not a phone's GPU.
+
+| Safari given | Ratio difference from Chrome per photo | Photos rejected | Spread |
+|---|---|---|---|
+| Chrome's exact resized pixels | None: all 12 measured photos match to 3 decimals, with the same arm angles | The same 5 | The same |
+| The original 4,536 × 8,064 photos, shrunk by Safari | 1.5% on average, 3.4% at most | 6: one more for arms touching the waist | 3.85% against 3.78% |
+
+So on the same pixels Safari measures exactly like Chrome, and the difference comes from how it shrinks the photo. Blurred to remove fine detail, Safari's pixels and Chrome's differed by 0.4 of a level on average (out of 255), against about 1.4 between either browser and OpenCV, which handles colour differently. The colours match; the difference is in fine detail, which comes from each browser's resampling. Like the GPU, it changes each photo's wobble rather than shifting all of them: the band would be ±6.3% instead of ±6.2%, and on the 11 photos both measured the averages were 1.622 and 1.617.
+
+A photo measured in one browser and again in another can still read up to about 3.4% apart, so a baseline and its check-ins are best taken on the same device. Shrinking photos with the app's own code instead of the browser's would give every browser the same pixels; that isn't decided. A real phone's GPU is still untested, because the simulator can't show it.
 
 ## Where it all lives
 
