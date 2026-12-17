@@ -27,7 +27,8 @@ const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() 
  * Measures one of the check-in's photos on this device and shows the result
  * over the photo. The person then uses it or retakes it; nothing is saved
  * until the check-in has all its photos. Retake what's meaningless; a flagged
- * shoulder outline can still be used, and the check-in is then saved flagged.
+ * shoulder outline or arms held differently from the baseline can still be
+ * used, and the check-in is then saved flagged (ADR-013).
  */
 export function MeasureStep({
   photo,
@@ -86,13 +87,15 @@ export function MeasureStep({
 
   function onUsePhoto() {
     if (state.kind !== 'done' || state.outcome.kind !== 'measured') return
-    const { ingredients, measurements, flagged } = state.outcome
-    onUse({ ingredients, ratio: measurements.shoulderToWaist, flagged })
+    const { ingredients, measurements, flagged, offPose } = state.outcome
+    onUse({ ingredients, ratio: measurements.shoulderToWaist, flagged, offPose: offPose !== null })
   }
 
   const outcome = state.kind === 'done' ? state.outcome : null
   const message = outcome ? outcomeMessage(outcome) : null
   const measured = outcome?.kind === 'measured' ? outcome : null
+  // Won't count towards progress: a doubtful shoulder outline, or arms held differently from the baseline.
+  const uncounted = measured !== null && (measured.flagged || measured.offPose !== null)
 
   return (
     <StageLayout
@@ -117,7 +120,7 @@ export function MeasureStep({
             </p>
             <RollingNumber
               value={measured.measurements.shoulderToWaist.toFixed(2)}
-              className={`mt-1 text-7xl font-semibold lg:text-8xl ${measured.flagged ? 'text-flag' : 'text-ink'}`}
+              className={`mt-1 text-7xl font-semibold lg:text-8xl ${uncounted ? 'text-flag' : 'text-ink'}`}
             />
             {/* Local dev only: 3 decimals and the arm angle, for calibrating noise and pose tolerance (dev/noise.py). */}
             {import.meta.env.DEV && (
@@ -125,7 +128,7 @@ export function MeasureStep({
                 dev: {measured.measurements.shoulderToWaist.toFixed(3)}, arms {measured.measurements.armAngleDeg.toFixed(1)}°
               </p>
             )}
-            {!measured.flagged && (
+            {!uncounted && (
               <p className="mt-3 leading-relaxed text-muted">
                 {photoNumber < PHOTOS_PER_CHECKIN
                   ? 'Use it, then step out of frame and come back for the next.'
@@ -213,7 +216,7 @@ function Lines({ outcome, width, height }: { outcome: Extract<Outcome, { kind: '
           key={y}
           strokeWidth={stroke}
           strokeLinecap="round"
-          className={`animate-caliper [transform-box:fill-box] [transform-origin:center] ${outcome.flagged ? 'stroke-flag' : 'stroke-accent'}`}
+          className={`animate-caliper [transform-box:fill-box] [transform-origin:center] ${outcome.flagged || outcome.offPose ? 'stroke-flag' : 'stroke-accent'}`}
           style={{ animationDelay: `${i * 220}ms` }}
         >
           <line x1={left} y1={y} x2={right} y2={y} />

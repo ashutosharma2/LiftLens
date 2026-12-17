@@ -103,6 +103,14 @@ export interface FrontMeasurements {
   torsoLengthPx: number;
   /** Upper arms' angle from straight down, averaged over both arms (degrees). */
   armAngleDeg: number;
+  /** Each upper arm's angle from straight down (degrees); left and right are the person's own. */
+  leftArmAngleDeg: number;
+  rightArmAngleDeg: number;
+  /** Torso centre to the outer shoulder edge on each side: the two halves of shoulderWidthPx. */
+  leftShoulderHalfPx: number;
+  rightShoulderHalfPx: number;
+  /** The torso's lean from straight down (degrees); see torsoTiltDeg. */
+  torsoTiltDeg: number;
 }
 
 export function toPx(landmark: Landmark, width: number, height: number): Point {
@@ -157,6 +165,19 @@ export function waistRowY(points: TorsoPoints): number {
   const hipMidY = (points.leftHip.y + points.rightHip.y) / 2;
   // Math.trunc matches Python's int() in the prototype.
   return Math.trunc(shoulderMidY + WAIST_FRACTION * (hipMidY - shoulderMidY));
+}
+
+/**
+ * Angle of the line from the shoulders' midpoint down to the hips' midpoint,
+ * from straight down, in degrees: positive when the hips sit to the image's
+ * right of the shoulders. Arm angles are unsigned and the person's left arm is
+ * on the image's right, so arm angles relative to the torso are
+ * leftArmAngleDeg - tilt and rightArmAngleDeg + tilt while the arms hang outward.
+ */
+export function torsoTiltDeg(points: TorsoPoints): number {
+  const shoulders = midpoint(points.leftShoulder, points.rightShoulder);
+  const hips = midpoint(points.leftHip, points.rightHip);
+  return (Math.atan2(hips.x - shoulders.x, hips.y - shoulders.y) * 180) / Math.PI;
 }
 
 /** Approximate torso centre column, midway between the shoulders. */
@@ -236,6 +257,7 @@ export function measureFront(
   const waistY = waistRowY(points);
   const waistEdges = edgesAt(waistY, "waist");
   const waistWidthPx = waistEdges.right - waistEdges.left;
+  const arms = upperArmAnglesDeg(landmarks, width, height);
 
   return {
     shoulderWidthPx,
@@ -253,6 +275,12 @@ export function measureFront(
     waistIndex: waistWidthPx / hipWidthPx,
     torsoLengthPx: distance(midpoint(points.leftShoulder, points.rightShoulder), midpoint(points.leftHip, points.rightHip)),
     armAngleDeg: upperArmAngleDeg(landmarks, width, height),
+    leftArmAngleDeg: arms.left,
+    rightArmAngleDeg: arms.right,
+    // The person's left shoulder is on the image's right in a front photo.
+    leftShoulderHalfPx: shoulderEdges.right - centerX,
+    rightShoulderHalfPx: centerX - shoulderEdges.left,
+    torsoTiltDeg: torsoTiltDeg(points),
   };
 }
 

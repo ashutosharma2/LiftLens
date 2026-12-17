@@ -20,9 +20,11 @@ import {
 
 /**
  * How far a photo's arm angle may be from the baseline check-in's mean angle
- * (degrees). Calibrated on 2026-12-11 from the app's readings of 12 repeat
- * photos with the noise band's recipe: 2 × the SD of the gap between two
- * photos, rounded up (ADR-008, ADR-009, calibrate.html).
+ * (degrees) for the check-in to be scored. Calibrated on 2026-12-11 from the
+ * app's readings of 12 repeat photos with the noise band's recipe: 2 × the SD
+ * of the gap between two photos, rounded up (ADR-008, ADR-009, calibrate.html).
+ * A photo outside it is kept, and its check-in saved flagged (ADR-013). Same as
+ * POSE_TOLERANCE_DEG in backend/scoring/score.py: the server decides.
  */
 export const POSE_TOLERANCE_DEG = 2.8;
 
@@ -43,8 +45,17 @@ export type Outcome =
   | { kind: "too-far" }
   | { kind: "hand-at-shoulder" }
   | { kind: "arms-touching" }
-  | { kind: "pose"; armAngleDeg: number; baselineArmAngleDeg: number | null }
-  | { kind: "measured"; measurements: FrontMeasurements; ingredients: PhotoIngredients; flagged: boolean };
+  /** First check-in only: arms outside FIRST_ARM_ANGLE_MIN to FIRST_ARM_ANGLE_MAX. */
+  | { kind: "pose"; armAngleDeg: number }
+  | {
+      kind: "measured";
+      measurements: FrontMeasurements;
+      ingredients: PhotoIngredients;
+      /** The shoulder outline failed its plausibility check. */
+      flagged: boolean;
+      /** Arms outside POSE_TOLERANCE_DEG of the baseline's: kept, but the check-in won't be scored. */
+      offPose: { armAngleDeg: number; baselineArmAngleDeg: number } | null;
+    };
 
 /**
  * Checks run in this order and only the first failure is shown, so the person
@@ -79,21 +90,25 @@ export function assess(
   if (armsTouchingWaist(landmarks, width, measurements)) return { kind: "arms-touching" };
 
   const angle = measurements.armAngleDeg;
-  const poseOk =
-    baselineArmAngleDeg === null
-      ? angle >= FIRST_ARM_ANGLE_MIN && angle <= FIRST_ARM_ANGLE_MAX
-      : Math.abs(angle - baselineArmAngleDeg) <= POSE_TOLERANCE_DEG;
-  if (!poseOk) return { kind: "pose", armAngleDeg: angle, baselineArmAngleDeg };
+  if (baselineArmAngleDeg === null && (angle < FIRST_ARM_ANGLE_MIN || angle > FIRST_ARM_ANGLE_MAX)) {
+    return { kind: "pose", armAngleDeg: angle };
+  }
+  // Later check-ins: a different arm angle is no reason to retake, only a reason not to score.
+  const offPose =
+    baselineArmAngleDeg !== null && Math.abs(angle - baselineArmAngleDeg) > POSE_TOLERANCE_DEG
+      ? { armAngleDeg: angle, baselineArmAngleDeg }
+      : null;
 
   return {
     kind: "measured",
     measurements,
     ingredients: toIngredients(measurements),
     flagged: measurements.shoulderCheck !== "ok",
+    offPose,
   };
 }
 
-/** The five pixel ingredients and the arm angle the API stores for one photo (docs/api.md). */
+/** The numbers the API stores for one photo (docs/api.md): pixel widths and lengths, and angles. */
 export function toIngredients(m: FrontMeasurements): PhotoIngredients {
   return {
     shoulderEdgePx: m.shoulderWidthPx,
@@ -102,6 +117,11 @@ export function toIngredients(m: FrontMeasurements): PhotoIngredients {
     hipJointPx: m.hipWidthPx,
     torsoLengthPx: m.torsoLengthPx,
     armAngleDeg: m.armAngleDeg,
+    leftArmAngleDeg: m.leftArmAngleDeg,
+    rightArmAngleDeg: m.rightArmAngleDeg,
+    leftShoulderHalfPx: m.leftShoulderHalfPx,
+    rightShoulderHalfPx: m.rightShoulderHalfPx,
+    torsoTiltDeg: m.torsoTiltDeg,
   };
 }
 
@@ -123,15 +143,8 @@ export function outcomeMessage(outcome: Outcome): string | null {
       return "Your hand is at your shoulder, so your shoulders can't be measured. Prop the phone up and use the countdown, so both arms hang slightly out.";
     case "arms-touching":
       return "Your arms or hands are touching your waist, so it can't be measured. Hold your arms slightly away from your body and retake.";
-    case "pose": {
-      const now = formatDegrees(outcome.armAngleDeg);
-      if (outcome.baselineArmAngleDeg === null) {
-        return `Your arms are at ${now} from your body. Hold them slightly out, between ${FIRST_ARM_ANGLE_MIN}° and ${FIRST_ARM_ANGLE_MAX}°, and retake. This pose becomes your baseline.`;
-      }
-      const then = formatDegrees(outcome.baselineArmAngleDeg);
-      const way = outcome.armAngleDeg > outcome.baselineArmAngleDeg ? "closer to your body" : "a little further out";
-      return `Your arms are at ${now}; in your baseline check-in they were at ${then}. Hold them ${way} and retake, so the photos compare.`;
-    }
+    case "pose":
+      return `Your arms are at ${formatDegrees(outcome.armAngleDeg)} from your body. Hold them slightly out, between ${FIRST_ARM_ANGLE_MIN}° and ${FIRST_ARM_ANGLE_MAX}°, and retake. This pose becomes your baseline.`;
     case "no-person":
       return "We couldn't find a person in this photo. Check the light and stand inside the outline.";
     case "missing": {
@@ -141,9 +154,16 @@ export function outcomeMessage(outcome: Outcome): string | null {
     case "no-edges":
       return `We couldn't find your outline at the ${outcome.where}. Try a plain background and even light.`;
     case "measured":
-      if (!outcome.flagged) return null;
-      return outcome.measurements.shoulderCheck === "too_wide"
-        ? "Your arms may be in the shoulder outline. Retake with your arms slightly away from your sides, or use it flagged: the check-in is then saved flagged and won't count towards progress."
-        : "Your shoulder outline looks too narrow. Retake facing the camera squarely, or use it flagged: the check-in is then saved flagged and won't count towards progress.";
+      if (outcome.flagged) {
+        return outcome.measurements.shoulderCheck === "too_wide"
+          ? "Your arms may be in the shoulder outline. Retake with your arms slightly away from your sides, or use it flagged: the check-in is then saved flagged and won't count towards progress."
+          : "Your shoulder outline looks too narrow. Retake facing the camera squarely, or use it flagged: the check-in is then saved flagged and won't count towards progress.";
+      }
+      if (outcome.offPose) {
+        const { armAngleDeg, baselineArmAngleDeg } = outcome.offPose;
+        const way = armAngleDeg > baselineArmAngleDeg ? "closer to your body" : "a little further out";
+        return `Your arms are at ${formatDegrees(armAngleDeg)}; in your baseline check-in they were at ${formatDegrees(baselineArmAngleDeg)}. You can use this photo, but the check-in will be saved flagged and won't count towards progress, because the arm angle moves the ratio. To have it count, retake with your arms ${way}.`;
+      }
+      return null;
   }
 }

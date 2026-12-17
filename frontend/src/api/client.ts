@@ -32,7 +32,7 @@ export interface History {
   currentMethodVersion: string | null
   /** Baseline of the current method. */
   baselineTimestamp: string | null
-  /** Mean arm angle of the current method's baseline photos; new photos must match it (ADR-008). */
+  /** Mean arm angle of the current method's baseline photos; a check-in with a photo outside its tolerance is saved flagged (ADR-008, ADR-013). */
   baselineArmAngleDeg: number | null
   /** The server's noise threshold as a fraction (0.02 = ±2%). */
   noiseThreshold: number
@@ -46,8 +46,17 @@ export interface PhotoIngredients {
   shoulderJointPx: number
   hipJointPx: number
   torsoLengthPx: number
-  /** Upper arms' angle from straight down, in degrees: the pose, matched against the baseline (ADR-008). */
+  /** Upper arms' angle from straight down, in degrees: the pose, compared with the baseline's (ADR-008, ADR-013). */
   armAngleDeg: number
+  /**
+   * Stored so an arm-angle correction could score this photo later (ADR-013).
+   * Optional in the API, so photos from older versions of the app still save.
+   */
+  leftArmAngleDeg?: number
+  rightArmAngleDeg?: number
+  leftShoulderHalfPx?: number
+  rightShoulderHalfPx?: number
+  torsoTiltDeg?: number
 }
 
 /** A check-in: several photos, averaged by the server (ADR-009). */

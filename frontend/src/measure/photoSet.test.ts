@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { METHOD_VERSION } from "./maths";
-import { checkInBody, isComplete, meanRatio, PHOTOS_PER_CHECKIN, type AcceptedPhoto } from "./photoSet";
+import { checkInBody, isComplete, meanRatio, PHOTOS_PER_CHECKIN, savesFlagged, type AcceptedPhoto } from "./photoSet";
 
-const photo = (waistEdgePx: number, flagged = false): AcceptedPhoto => ({
+const photo = (waistEdgePx: number, flagged = false, offPose = false): AcceptedPhoto => ({
   ingredients: { shoulderEdgePx: 1029, waistEdgePx, shoulderJointPx: 690, hipJointPx: 364, torsoLengthPx: 905, armAngleDeg: 10 },
   ratio: 1029 / waistEdgePx,
   flagged,
+  offPose,
 });
 
 describe("photo set", () => {
@@ -24,7 +25,13 @@ describe("photo set", () => {
     const body = checkInBody([photo(600), photo(577), photo(560, true)]);
     expect(body.methodVersion).toBe(METHOD_VERSION);
     expect(body.photos.map((p) => p.waistEdgePx)).toEqual([600, 577, 560]);
-    expect(JSON.stringify(body)).not.toMatch(/ratio|flagged/i);
+    expect(JSON.stringify(body)).not.toMatch(/ratio|flagged|offPose/i);
+  });
+
+  it("saves the check-in flagged if any photo's shoulder outline or arm angle is off", () => {
+    expect(savesFlagged([photo(600), photo(577), photo(560)])).toBe(false);
+    expect(savesFlagged([photo(600), photo(577, true), photo(560)])).toBe(true);
+    expect(savesFlagged([photo(600), photo(577), photo(560, false, true)])).toBe(true);
   });
 
   it("refuses to build a body from an incomplete check-in", () => {

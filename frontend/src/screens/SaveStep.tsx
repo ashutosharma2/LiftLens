@@ -5,7 +5,7 @@ import { account, apiDeps } from '../auth/session'
 import { useSession } from '../auth/sessionContext'
 import { PhotoCount } from '../capture/PhotoCount'
 import { STEP_FOCUS } from '../capture/stepFocus'
-import { checkInBody, meanRatio, type AcceptedPhoto } from '../measure/photoSet'
+import { checkInBody, meanRatio, savesFlagged, type AcceptedPhoto } from '../measure/photoSet'
 import { Button, Notice } from '../ui/kit'
 import { RollingNumber } from '../ui/RollingNumber'
 
@@ -19,7 +19,8 @@ export function SaveStep({ photos, onStartOver }: { photos: AcceptedPhoto[]; onS
   const { loadHistory } = useSession()
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
-  const flagged = photos.some((photo) => photo.flagged)
+  const flagged = savesFlagged(photos)
+  const shoulderFlagged = photos.some((photo) => photo.flagged)
   const mean = meanRatio(photos)
 
   async function onSave() {
@@ -62,8 +63,9 @@ export function SaveStep({ photos, onStartOver }: { photos: AcceptedPhoto[]; onS
       <div className="mt-8 space-y-4">
         {flagged && (
           <Notice tone="flag">
-            One photo's shoulder outline looked off, so this check-in will be saved flagged: it stays in your history but won't count
-            towards progress. Start over to retake it.
+            {shoulderFlagged
+              ? "One photo's shoulder outline looked off, so this check-in will be saved flagged: it stays in your history but won't count towards progress. Start over to retake it."
+              : "In at least one photo your arms were held differently from your baseline, so this check-in will be saved flagged: it stays in your history with its arm angles but won't count towards progress. Start over to retake it."}
           </Notice>
         )}
         {saveError && <Notice tone="error">{saveError}</Notice>}
@@ -102,19 +104,19 @@ function Spread({ photos, mean }: { photos: AcceptedPhoto[]; mean: number }) {
             fill="none"
             vectorEffect="non-scaling-stroke"
             strokeWidth="2"
-            className={photo.flagged ? 'stroke-flag' : 'stroke-accent'}
+            className={photo.flagged || photo.offPose ? 'stroke-flag' : 'stroke-accent'}
           />
         ))}
       </svg>
       {photos.map((photo, i) => (
         <div key={i} className="absolute top-10" style={{ left: `${at(photo.ratio)}%` }}>
           <span
-            className={`absolute size-3 -translate-x-1/2 -translate-y-1/2 animate-appear rounded-full ${photo.flagged ? 'bg-flag' : 'bg-accent'}`}
+            className={`absolute size-3 -translate-x-1/2 -translate-y-1/2 animate-appear rounded-full ${photo.flagged || photo.offPose ? 'bg-flag' : 'bg-accent'}`}
             style={{ animationDelay: `${i * 160}ms` }}
           />
           {/* Alternating heights keep close readings from covering each other. */}
           <span
-            className={`numeral absolute animate-appear text-sm font-semibold tracking-normal whitespace-nowrap ${photo.flagged ? 'text-flag' : 'text-ink'}`}
+            className={`numeral absolute animate-appear text-sm font-semibold tracking-normal whitespace-nowrap ${photo.flagged || photo.offPose ? 'text-flag' : 'text-ink'}`}
             style={{ animationDelay: `${i * 160}ms`, bottom: `${0.75 + i * 1.15}rem`, transform: 'translateX(-50%)' }}
           >
             <span className="sr-only">Photo {i + 1}: </span>

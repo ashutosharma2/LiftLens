@@ -1,7 +1,7 @@
 """Validation of the POST /api/measurements body. See docs/api.md."""
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from math import isfinite
 
 from errors import ApiError
@@ -13,10 +13,20 @@ MAX_PX = 10_000
 # A check-in averages this many photos, each taken after stepping away and back (ADR-009).
 PHOTOS_PER_CHECKIN = 3
 PIXEL_FIELDS = ("shoulderEdgePx", "waistEdgePx", "shoulderJointPx", "hipJointPx", "torsoLengthPx")
-# Upper arms' angle from straight down: the pose, matched against the baseline in the browser (ADR-008).
+# Upper arms' angle from straight down: the pose, compared with the baseline's when scoring (ADR-008, ADR-013).
 ANGLE_FIELD = "armAngleDeg"
 MAX_ANGLE_DEG = 90
 PHOTO_FIELDS = (*PIXEL_FIELDS, ANGLE_FIELD)
+# Stored so a tested arm-angle correction could score a photo later (ADR-013), each with its allowed range.
+# Optional, so photos from older versions of the app still save. Halves run from the torso centre to
+# each outer shoulder edge, so one can be 0; the torso's tilt is signed.
+OPTIONAL_PHOTO_FIELDS = {
+    "leftArmAngleDeg": (0, MAX_ANGLE_DEG),
+    "rightArmAngleDeg": (0, MAX_ANGLE_DEG),
+    "leftShoulderHalfPx": (0, MAX_PX),
+    "rightShoulderHalfPx": (0, MAX_PX),
+    "torsoTiltDeg": (-MAX_ANGLE_DEG, MAX_ANGLE_DEG),
+}
 FIELDS = ("photos", "methodVersion")
 # Methods a new measurement may use: only the current one, so an outdated app
 # can't add check-ins measured with an old ruler. Stored cards of earlier
@@ -32,6 +42,8 @@ class PhotoIngredients:
     hip_joint_px: float
     torso_length_px: float
     arm_angle_deg: float
+    # Whichever OPTIONAL_PHOTO_FIELDS the app sent, by their API names.
+    extras: dict[str, float] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -40,8 +52,8 @@ class CheckIn:
     method_version: str
 
 
-def _check_fields(obj: dict, fields: tuple[str, ...], prefix: str) -> None:
-    unknown = sorted(set(obj) - set(fields))
+def _check_fields(obj: dict, fields: tuple[str, ...], prefix: str, optional: tuple[str, ...] = ()) -> None:
+    unknown = sorted(set(obj) - set(fields) - set(optional))
     if unknown:
         raise ApiError(400, f"Unknown field: {prefix}{unknown[0]}")
     missing = [name for name in fields if name not in obj]
@@ -57,7 +69,7 @@ def _parse_photo(photo, index: int) -> PhotoIngredients:
     prefix = f"photos[{index}]."
     if not isinstance(photo, dict):
         raise ApiError(400, f"photos[{index}] must be an object")
-    _check_fields(photo, PHOTO_FIELDS, prefix)
+    _check_fields(photo, PHOTO_FIELDS, prefix, tuple(OPTIONAL_PHOTO_FIELDS))
 
     pixels = {}
     for name in PIXEL_FIELDS:
@@ -74,6 +86,15 @@ def _parse_photo(photo, index: int) -> PhotoIngredients:
     if not MIN_RATIO <= ratio <= MAX_RATIO:
         raise ApiError(400, f"{prefix}shoulderEdgePx ÷ waistEdgePx must be between {MIN_RATIO} and {MAX_RATIO}")
 
+    extras = {}
+    for name, (low, high) in OPTIONAL_PHOTO_FIELDS.items():
+        if name not in photo:
+            continue
+        value = photo[name]
+        if not _is_number(value) or not low <= value <= high:
+            raise ApiError(400, f"{prefix}{name} must be a number between {low} and {high}")
+        extras[name] = float(value)
+
     return PhotoIngredients(
         shoulder_edge_px=pixels["shoulderEdgePx"],
         waist_edge_px=pixels["waistEdgePx"],
@@ -81,6 +102,7 @@ def _parse_photo(photo, index: int) -> PhotoIngredients:
         hip_joint_px=pixels["hipJointPx"],
         torso_length_px=pixels["torsoLengthPx"],
         arm_angle_deg=float(angle),
+        extras=extras,
     )
 
 

@@ -25,7 +25,7 @@ function change(current: number, reference: number, since: string, label: string
   }
 }
 
-type Row = [daysAgo: number, ratio: number, kind?: 'flagged' | 'earlier']
+type Row = [daysAgo: number, ratio: number, kind?: 'flagged' | 'off-pose' | 'earlier']
 
 export function sampleHistory(rows: Row[], now = new Date()): History {
   const measurements: HistoryItem[] = []
@@ -41,7 +41,15 @@ export function sampleHistory(rows: Row[], now = new Date()): History {
             formula: 'not scored: shoulder outline failed the plausibility check',
             explanation: "This check-in was flagged (your arms may be in the shoulder outline), so it isn't used for progress.",
           }
-        : scored.length === 0
+        : kind === 'off-pose'
+          ? {
+              ...base,
+              status: 'flagged',
+              formula: "not scored: a photo's arm angle is more than 2.8° from the baseline's",
+              explanation:
+                "This check-in was flagged (in one photo your arms were at 14.5°, 4.3° from your baseline's 10.2°), so it isn't used for progress.",
+            }
+          : scored.length === 0
           ? {
               ...base,
               status: 'baseline',
@@ -57,7 +65,7 @@ export function sampleHistory(rows: Row[], now = new Date()): History {
       isBaseline: score.status === 'baseline',
       score,
       sinceLast:
-        kind === 'flagged' || scored.length === 0
+        kind === 'flagged' || kind === 'off-pose' || scored.length === 0
           ? null
           : change(ratio, scored.at(-1)!.shoulderToWaist, 'your previous check-in', 'previous'),
     })
@@ -94,6 +102,11 @@ export const SAMPLES: Record<string, Row[]> = {
     [21, 1.6043],
     [14, 1.6188],
     [2, 2.041, 'flagged'],
+  ],
+  offpose: [
+    [21, 1.6043],
+    [14, 1.6188],
+    [2, 1.7102, 'off-pose'],
   ],
   steady: [
     [28, 1.6104],
