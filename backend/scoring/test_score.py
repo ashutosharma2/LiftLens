@@ -1,6 +1,16 @@
 import pytest
 
-from score import NOISE_THRESHOLD, flagged_result, format_percent, progress_result, ratio_result, since_previous_result
+from score import (
+    NOISE_THRESHOLD,
+    POSE_TOLERANCE_DEG,
+    flagged_result,
+    format_degrees,
+    format_percent,
+    off_pose_result,
+    progress_result,
+    ratio_result,
+    since_previous_result,
+)
 
 
 class TestRatioResult:
@@ -72,6 +82,35 @@ class TestFlaggedResult:
 
     def test_explains_a_too_narrow_outline(self):
         assert "too narrow" in flagged_result(1.2, "too_narrow").explanation
+
+
+class TestOffPoseResult:
+    def test_is_shown_but_not_scored_and_names_the_angles(self):
+        result = off_pose_result(1.85, 14.5, 10.3)
+        assert result.status == "flagged"
+        assert result.value == pytest.approx(1.85)
+        assert result.inputs == {
+            "shoulder_to_waist": 1.85,
+            "arm_angle_deg": 14.5,
+            "baseline_arm_angle_deg": 10.3,
+            "pose_tolerance_deg": POSE_TOLERANCE_DEG,
+        }
+        assert result.explanation == (
+            "This check-in was flagged (in one photo your arms were at 14.5°, 4.2° from your baseline's 10.3°), "
+            "so it isn't used for progress."
+        )
+        assert "2.8°" in result.formula
+
+    def test_still_rejects_an_implausible_ratio(self):
+        with pytest.raises(ValueError):
+            off_pose_result(4.0, 14.5, 10.3)
+
+
+class TestFormatDegrees:
+    def test_one_decimal_without_a_trailing_zero_like_the_app(self):
+        assert format_degrees(9.6) == "9.6°"
+        assert format_degrees(30.0) == "30°"
+        assert format_degrees(4.2000000001) == "4.2°"
 
 
 class TestSincePreviousResult:

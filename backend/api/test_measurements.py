@@ -16,6 +16,15 @@ def card(ts, ratio, check="ok", method="v1"):
     return {"timestamp": ts, "shoulderToWaist": ratio, "shoulderCheck": check, "methodVersion": method}
 
 
+def posed(ts, ratio, angles, check="ok"):
+    """A method v2 card with each photo's arm angle, as stored."""
+    return {
+        **card(ts, ratio, check, method="v2"),
+        "armAngleDeg": sum(angles) / len(angles),
+        "photos": [{"armAngleDeg": angle} for angle in angles],
+    }
+
+
 def test_server_computes_ratio_and_check():
     c = build_card("user-1", "2026-10-10T09:30:00.000Z", ing())
     assert c["shoulderToWaist"] == pytest.approx(1029 / 577)
@@ -37,6 +46,14 @@ def test_every_photos_ingredients_are_stored():
     c = build_card("user-1", "t1", ing(photo(waist=600), photo(waist=577), photo(waist=560)))
     assert [p["waistEdgePx"] for p in c["photos"]] == [600, 577, 560]
     assert set(c["photos"][0]) == {"shoulderEdgePx", "waistEdgePx", "shoulderJointPx", "hipJointPx", "torsoLengthPx", "armAngleDeg"}
+
+
+def test_optional_photo_numbers_are_stored_when_sent():
+    extras = {"leftArmAngleDeg": 9.5, "rightArmAngleDeg": 11.0, "leftShoulderHalfPx": 520.0, "rightShoulderHalfPx": 509.0, "torsoTiltDeg": -1.2}
+    sent = PhotoIngredients(1029.0, 577.0, 690.0, 364.0, 905.0, 10.25, extras)
+    c = build_card("user-1", "t1", ing(sent, photo(), photo()))
+    assert {k: c["photos"][0][k] for k in extras} == extras
+    assert "leftArmAngleDeg" not in c["photos"][1]
 
 
 @pytest.mark.parametrize("joint,expected", [(500, "too_wide"), (1000, "too_narrow")])
@@ -126,3 +143,42 @@ def test_baseline_arm_angle_comes_from_the_current_methods_baseline():
     later = {**card("2026-10-24", 1.91, method="v2"), "armAngleDeg": 23.0}
     assert score_history([old]).baseline_arm_angle_deg is None
     assert score_history([old, first, later]).baseline_arm_angle_deg == 21.0
+
+
+def test_a_photo_off_the_baselines_arm_angle_keeps_the_check_in_but_never_scores_it():
+    baseline = posed("2026-12-01", 1.60, [10.0, 10.3, 10.6])  # mean 10.3
+    close = posed("2026-12-08", 1.62, [9.0, 12.75, 10.0])
+    off = posed("2026-12-15", 1.71, [10.5, 14.5, 9.0])
+    results = {c["timestamp"]: r for c, r in score_history([baseline, close, off]).items}
+    assert results["2026-12-08"].status == "no_clear_change"
+    assert results["2026-12-15"].status == "flagged"
+    assert results["2026-12-15"].inputs["arm_angle_deg"] == 14.5  # the photo furthest from the baseline
+    assert results["2026-12-15"].inputs["baseline_arm_angle_deg"] == pytest.approx(10.3)
+
+
+def test_the_baseline_is_never_off_its_own_pose_and_stays_the_baseline():
+    baseline = posed("2026-12-01", 1.60, [6.0, 10.0, 14.0])
+    later = posed("2026-12-08", 1.75, [11.0, 9.0, 10.0])
+    history = score_history([later, baseline])
+    assert history.baseline_timestamp == "2026-12-01"
+    assert [r.status for _, r in history.items] == ["baseline", "increased"]
+
+
+def test_a_doubtful_shoulder_outline_keeps_its_own_explanation_when_also_off_pose():
+    baseline = posed("2026-12-01", 1.60, [10.0, 10.0, 10.0])
+    both = posed("2026-12-08", 2.10, [20.0, 20.0, 20.0], check="too_wide")
+    result = dict((c["timestamp"], r) for c, r in score_history([baseline, both]).items)["2026-12-08"]
+    assert result.status == "flagged"
+    assert "shoulder outline" in result.explanation
+
+
+def test_since_previous_skips_check_ins_off_the_baselines_pose():
+    changes = since_previous(
+        [
+            posed("2026-12-01", 1.60, [10.0, 10.0, 10.0]),
+            posed("2026-12-08", 1.90, [15.0, 15.0, 15.0]),
+            posed("2026-12-15", 1.64, [10.5, 9.5, 10.0]),
+        ]
+    )
+    assert list(changes) == ["2026-12-15"]
+    assert changes["2026-12-15"].inputs["previous"] == 1.60

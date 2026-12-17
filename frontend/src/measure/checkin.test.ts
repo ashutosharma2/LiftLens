@@ -48,6 +48,7 @@ describe("assess", () => {
     expect(outcome.kind).toBe("measured");
     if (outcome.kind !== "measured") return;
     expect(outcome.flagged).toBe(false);
+    expect(outcome.offPose).toBeNull();
     expect(outcome.measurements.shoulderToWaist).toBeCloseTo(56 / 40);
     expect(outcome.ingredients).toEqual({
       shoulderEdgePx: 56,
@@ -56,6 +57,12 @@ describe("assess", () => {
       hipJointPx: expect.closeTo(20),
       torsoLengthPx: expect.closeTo(100),
       armAngleDeg: expect.closeTo(19.8, 1),
+      leftArmAngleDeg: expect.closeTo(19.8, 1),
+      rightArmAngleDeg: expect.closeTo(19.8, 1),
+      // Torso centre x=50; shoulder edges 22 and 78. The person's left is the image's right.
+      leftShoulderHalfPx: 28,
+      rightShoulderHalfPx: 28,
+      torsoTiltDeg: 0,
     });
   });
 
@@ -133,22 +140,40 @@ describe("assess: catch-and-guide checks (ADR-008)", () => {
     expect(outcomeMessage(outcome)).toContain(`${FIRST_ARM_ANGLE_MAX}°`);
   });
 
-  it("matches the baseline's arm angle within the tolerance", () => {
-    expect(assess(body(), 100, 200, goodRows, P, 19.8 + POSE_TOLERANCE_DEG - 0.2).kind).toBe("measured");
+  it("counts a photo whose arms are within the tolerance of the baseline's", () => {
+    const close = assess(body(), 100, 200, goodRows, P, 19.8 + POSE_TOLERANCE_DEG - 0.2);
+    expect(close).toMatchObject({ kind: "measured", flagged: false, offPose: null });
+  });
+
+  it("keeps a photo whose arms are outside the tolerance instead of asking for a retake (ADR-013)", () => {
     const off = assess(body(), 100, 200, goodRows, P, 30);
-    expect(off).toEqual({ kind: "pose", armAngleDeg: expect.closeTo(19.8, 1), baselineArmAngleDeg: 30 });
+    expect(off).toMatchObject({
+      kind: "measured",
+      flagged: false,
+      offPose: { armAngleDeg: expect.closeTo(19.8, 1), baselineArmAngleDeg: 30 },
+    });
     expect(outcomeMessage(off)).toBe(
-      "Your arms are at 19.8°; in your baseline check-in they were at 30°. Hold them a little further out and retake, so the photos compare.",
+      "Your arms are at 19.8°; in your baseline check-in they were at 30°. You can use this photo, but the check-in will be saved flagged and won't count towards progress, because the arm angle moves the ratio. To have it count, retake with your arms a little further out.",
     );
+    expect(outcomeMessage(assess(body(), 100, 200, goodRows, P, 10))).toMatch(/retake with your arms closer to your body\.$/);
+  });
+
+  it("gives the shoulder outline's message when a photo is off pose too: that one is worth retaking", () => {
+    const both = assess(body(), 100, 200, (y) => (y === 40 ? span(0, 99) : goodRows(y)), P, 30);
+    expect(both).toMatchObject({ kind: "measured", flagged: true, offPose: { baselineArmAngleDeg: 30 } });
+    expect(outcomeMessage(both)).toMatch(/^Your arms may be in the shoulder outline/);
   });
 });
 
 describe("toIngredients", () => {
-  it("sends exactly the six fields the API accepts for one photo", () => {
+  it("sends exactly the six required and five optional fields the API accepts for one photo", () => {
     const outcome = assess(body(), 100, 200, goodRows, P);
     if (outcome.kind !== "measured") throw new Error("expected a measurement");
     expect(Object.keys(toIngredients(outcome.measurements)).sort()).toEqual(
-      ["armAngleDeg", "hipJointPx", "shoulderEdgePx", "shoulderJointPx", "torsoLengthPx", "waistEdgePx"].sort(),
+      [
+        ...["armAngleDeg", "hipJointPx", "shoulderEdgePx", "shoulderJointPx", "torsoLengthPx", "waistEdgePx"],
+        ...["leftArmAngleDeg", "rightArmAngleDeg", "leftShoulderHalfPx", "rightShoulderHalfPx", "torsoTiltDeg"],
+      ].sort(),
     );
   });
 });

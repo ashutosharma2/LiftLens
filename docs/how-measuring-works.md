@@ -42,7 +42,7 @@ flowchart TD
   M --> N[Server: validate, recompute, score against baseline]
 ```
 
-Everything above the server step runs in the browser. The photo is never uploaded; only six numbers per photo leave the device ([ADR-002](adr/002-pose-extraction-in-browser.md)).
+Everything above the server step runs in the browser. The photo is never uploaded; only a handful of numbers per photo leave the device ([ADR-002](adr/002-pose-extraction-in-browser.md)).
 
 ## 1. Getting the image
 
@@ -206,11 +206,11 @@ The checks run in this order, and only the first failure is shown, so the person
 | 6 | Too far | Outer shoulder width is under 15% of the photo's width | Too few pixels to find the edges reliably |
 | 7 | Hand at shoulder | A wrist sits between 0.4 above and 0.35 below the shoulder row (as a share of shoulder to hip), inside or within 10% of the shoulder width outside a shoulder edge | A phone held up for a mirror photo joins the shoulder outline; one mirror selfie read 1.99 against about 1.8 |
 | 8 | Arms touching | An elbow or wrist sits 40% to 90% of the way from shoulders to hips, inside or within 10% of the shoulder width outside a waist edge | The waist width would include the arm |
-| 9 | Pose | First check-in: arm angle outside 5° to 35°. Later: more than ±2.8° from the baseline's mean arm angle | The arm angle changes the shoulder width |
+| 9 | Pose | First check-in only: arm angle outside 5° to 35° | Rules out arms held flat to the body or far out before there's a baseline to compare with |
 
-After the checks, the shoulder check from step 4 decides whether the photo is accepted as normal or flagged.
+After the checks, two things can make a measured photo count for less. The shoulder check from step 4 can flag it. And from the second check-in on, the arm angle is compared with the baseline's mean: more than ±2.8° away and the photo is still kept, but the check-in will be saved flagged and won't be scored, because the arm angle moves the ratio about 1% per degree. The screen says how far off the arms are and which way to move them, and offers "Use photo" next to Retake ([ADR-013](adr/013-live-pose-guide.md)).
 
-For check 9, the app asks the server for the baseline's arm angle while the model runs. If that can't be loaded, it falls back to the first check-in range instead of blocking the photo.
+The app asks the server for the baseline's arm angle while the model runs, so it can say this before the check-in is saved. If that can't be loaded, it falls back to the first check-in range; the server applies the ±2.8° rule itself when it scores.
 
 ## 6. Three photos per check-in
 
@@ -220,13 +220,13 @@ A check-in needs three accepted photos, with the person stepping out of frame an
 
 The check-in's ratio is the mean of the three photos' ratios. Averaging works because most of the wobble between photos comes from how someone stands each time. Three independent stands shrink that wobble by about √3, roughly 1.7 times.
 
-If any of the three photos is flagged, the whole check-in is saved flagged.
+If any of the three photos is flagged, for its shoulder outline or its arm angle, the whole check-in is saved flagged.
 
 ## 7. What's saved, and what the server does
 
 Code: `backend/api/validation.py`, `backend/api/measurements.py`, `backend/scoring/score.py`.
 
-For each photo the app sends six numbers: outer shoulder width, waist width, shoulder joint width, hip joint width, torso length (all in pixels) and the arm angle. It also sends the method version. The photo itself never leaves the device.
+For each photo the app sends six numbers: outer shoulder width, waist width, shoulder joint width, hip joint width, torso length (all in pixels) and the arm angle. Since 2026-12-17 it also sends each arm's angle, the two halves of the shoulder width (torso centre to each outer edge) and the torso's tilt, so a tested arm-angle correction could score a photo later ([sweep plan](arm-angle-sweep.md)); those five are optional. It also sends the method version. The photo itself never leaves the device.
 
 The server doesn't trust the app's ratio. It:
 
@@ -234,6 +234,7 @@ The server doesn't trust the app's ratio. It:
 2. Accepts only the current method version, so an out-of-date app can't add numbers measured the old way.
 3. Recomputes each photo's ratio from its widths, the check-in's mean ratio, its mean arm angle, and the shoulder check.
 4. Stores the ingredients, so scores can always be recomputed by hand ([ADR-005](adr/005-store-ingredients-recompute-scores.md)).
+5. When it scores, compares every photo's arm angle with the baseline's mean, and leaves a check-in with a photo more than ±2.8° off out of progress.
 
 ## 8. Scoring
 
@@ -251,7 +252,7 @@ change = (current ratio - baseline ratio) / baseline ratio × 100%
 | +6.2% or more | Increased |
 | -6.2% or more | Decreased |
 
-The same rule compares each check-in with the previous one. Flagged check-ins are listed but never scored, and check-ins from older methods are kept in the list but never compared with new ones.
+The same rule compares each check-in with the previous one. Flagged check-ins, for the shoulder outline or the arm angle, are listed but never scored, and check-ins from older methods are kept in the list but never compared with new ones.
 
 ## 9. Where the limits come from
 
@@ -285,7 +286,7 @@ Calibration runs through the app from now on, because the browser and the Python
 |---|---|---|
 | How you stand each time (distance, position in frame) | About 3% per photo; distance correlated +0.47 with the ratio in two sessions | Averages three photos; the band absorbs the rest |
 | The model's own jitter on near-identical photos | About 0.8% to 1.5% | Part of the band |
-| Arm angle | About 1% per degree: 1.0% across the 2026-10-17 photos (arms 8° to 16.5°), and 1.3% between a photo at 21.3° (1.93) and one at about 17° (1.83) | Rejects photos more than ±2.8° from the baseline |
+| Arm angle | About 1% per degree: 1.0% across the 2026-10-17 photos (arms 8° to 16.5°), and 1.3% between a photo at 21.3° (1.93) and one at about 17° (1.83) | Keeps photos more than ±2.8° from the baseline, but doesn't score their check-in |
 | Arms touching the waist | 5 of 17 relaxed photos on 2026-12-11 | Rejects the photo |
 | Hand at the shoulder | One mirror selfie read 1.99 against about 1.8 | Rejects the photo |
 | Clutter and dark furniture | Selfie segmenter read 0.74 to 1.06 against 1.78 | Fixed by using the pose model's mask (ADR-007) |
@@ -294,7 +295,7 @@ Calibration runs through the app from now on, because the browser and the Python
 | Camera lens and distance | Unknown | Not handled: wide front cameras stretch whatever is closest to them |
 | Clothing at the waist row | Unknown | Not handled: a loose waistband widens the outline |
 
-The arm-angle check is the one that gets in the way at later check-ins. It asks for a precision that's hard to feel: 4° is invisible in a mirror, and relaxed arms wandered more than ±2.8° between sessions (the 2026-10-17 photos would have needed ±7.2°). Possible changes were tested on the calibration photos in the [pose model review](pose-model-review.md). The first one chosen is a live guide in the camera view, so the pose gets fixed before the photo is taken rather than after. Its first step, the arm angle, is built ([ADR-013](adr/013-live-pose-guide.md)); until step 3, a photo outside the tolerance is still a retake.
+The arm-angle check is the one that gets in the way at later check-ins. It asks for a precision that's hard to feel: 4° is invisible in a mirror, and relaxed arms wandered more than ±2.8° between sessions (the 2026-10-17 photos would have needed ±7.2°). Possible changes were tested on the calibration photos in the [pose model review](pose-model-review.md). The first one chosen is a live guide in the camera view, so the pose gets fixed before the photo is taken rather than after. Its first step, the arm angle, is built ([ADR-013](adr/013-live-pose-guide.md)). Since its step 3 (2026-12-17), a photo outside the tolerance is no longer a retake: it's kept and its check-in isn't scored. A correction that would let those check-ins count needs photos at set arm angles first ([sweep plan](arm-angle-sweep.md)).
 
 ### Why the browser and Python disagree
 
@@ -341,5 +342,5 @@ A photo measured in one browser and again in another can still read up to about 
 | `frontend/src/screens/MeasureStep.tsx` | Runs the model on a photo and draws the measured lines |
 | `backend/api/validation.py` | Checks what the app sends |
 | `backend/api/measurements.py` | Recomputes ratios and means per check-in |
-| `backend/scoring/score.py` | Baseline, change and the noise rule |
+| `backend/scoring/score.py` | Baseline, change, the noise rule and the pose tolerance |
 | `dev/landmark_test.py` | The original Python prototype |

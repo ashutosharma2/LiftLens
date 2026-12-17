@@ -1,7 +1,7 @@
 // The dev-only preview page (preview.html): the app's real screens with made-up
 // check-ins, for designing and demonstrating without an account or the API.
 // Nothing here is part of the production build, and nothing is saved.
-//   preview.html?data=full#/progress   (data: full, first, steady, flagged, empty, loading, error)
+//   preview.html?data=full#/progress   (data: full, first, steady, flagged, offpose, empty, loading, error)
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createMemoryRouter } from 'react-router'

@@ -12,7 +12,15 @@ export const PHOTOS_PER_CHECKIN = 3;
 export interface AcceptedPhoto {
   ingredients: PhotoIngredients;
   ratio: number;
+  /** The shoulder outline failed its plausibility check. */
   flagged: boolean;
+  /** Arms outside the pose tolerance of the baseline's (ADR-013). */
+  offPose: boolean;
+}
+
+/** Whether the check-in will be saved flagged: shown in the history, never scored. */
+export function savesFlagged(photos: AcceptedPhoto[]): boolean {
+  return photos.some((photo) => photo.flagged || photo.offPose);
 }
 
 export function isComplete(photos: AcceptedPhoto[]): boolean {

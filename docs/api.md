@@ -32,7 +32,7 @@ DynamoDB table `liftlens-measurements`, provisioned at 5 reads and 5 writes per 
 | `timestamp` | string (ISO 8601, UTC) | sort key | When the server saved it |
 | `shoulderToWaist` | number | | Mean of the photos' `shoulderEdgePx ÷ waistEdgePx`, computed by the server |
 | `shoulderCheck` | string | | `ok`, `too_wide` or `too_narrow`, computed by the server; not `ok` if any photo's isn't |
-| `armAngleDeg` | number | | Mean of the photos' arm angles: the pose later check-ins are matched against in the browser ([ADR-008](adr/008-capture-checks-and-pose-matching.md)) |
+| `armAngleDeg` | number | | Mean of the photos' arm angles. For the baseline, the pose later check-ins are compared with: one with a photo more than 2.8° off it is kept but not scored ([ADR-008](adr/008-capture-checks-and-pose-matching.md), [ADR-013](adr/013-live-pose-guide.md)) |
 | `methodVersion` | string | | Which measuring method (outline source plus maths) produced the numbers ([ADR-007](adr/007-pose-model-outline.md)) |
 | `photos` | list | | The check-in's three photos, each with the fields below |
 
@@ -45,7 +45,12 @@ Each photo:
 | `shoulderJointPx` | Distance between the shoulder joint landmarks |
 | `hipJointPx` | Distance between the hip joint landmarks |
 | `torsoLengthPx` | Shoulder line to hip line |
-| `armAngleDeg` | Upper arms' angle from straight down (0 to 90°) |
+| `armAngleDeg` | Upper arms' angle from straight down (0 to 90°), averaged over both arms |
+| `leftArmAngleDeg`, `rightArmAngleDeg` | Optional. Each upper arm's angle from straight down (0 to 90°); left and right are the person's own |
+| `leftShoulderHalfPx`, `rightShoulderHalfPx` | Optional. Torso centre to that side's outer shoulder edge (0 to 10,000); together they make `shoulderEdgePx` |
+| `torsoTiltDeg` | Optional. The shoulders-to-hips line's angle from straight down (-90 to 90°), positive when the hips sit to the image's right |
+
+The optional fields are stored only when the app sends them, from 2026-12-17 on, so a tested arm-angle correction could score a photo later ([sweep plan](arm-angle-sweep.md)). Nothing uses them yet.
 
 Items saved with method `2026-10-posemask-v1` hold one photo's five pixel fields at the top level instead of `photos`, and no arm angle. They stay readable.
 
@@ -59,7 +64,7 @@ Pixel values are never shown to users, because they depend on camera distance ([
 
 Saves one check-in of three photos and returns it with its score.
 
-**Request body.** Exactly these fields; unknown fields are rejected.
+**Request body.** These fields, plus the optional photo fields above; unknown fields are rejected.
 
 ```json
 {
@@ -81,6 +86,7 @@ Saves one check-in of three photos and returns it with its score.
 | `photos` isn't a list of exactly 3, or a photo isn't an object | 400 |
 | Any pixel value isn't a finite number between 1 and 10,000 | 400 |
 | `armAngleDeg` isn't a finite number between 0 and 90 | 400 |
+| An optional photo field is present but isn't a finite number in its range | 400 |
 | `methodVersion` isn't the current version (`2026-10-posemask-v2`); earlier methods stay readable but can't be added to | 400 |
 | A photo's `shoulderEdgePx ÷ waistEdgePx` is outside 0.8 to 3.0 | 400 |
 
@@ -162,9 +168,9 @@ Returns all of the signed-in user's measurements, oldest first, each with its sc
 }
 ```
 
-`currentMethodVersion` is the method of the most recent item (`null` with no items); the app's trend shows only items of this method. `baselineTimestamp` is that method's baseline, `null` until it has an `ok` measurement. `isBaseline` is true for every method's baseline. `baselineArmAngleDeg` is that baseline's mean arm angle (`null` without one, or for methods before arm angles were stored); the app retakes photos whose arms are more than 2.8° off it. `noiseThreshold` is the server's noise band (0.062 = ±6.2%), so the app's chart always matches the score.
+`currentMethodVersion` is the method of the most recent item (`null` with no items); the app's trend shows only items of this method. `baselineTimestamp` is that method's baseline, `null` until it has an `ok` measurement. `isBaseline` is true for every method's baseline. `baselineArmAngleDeg` is that baseline's mean arm angle (`null` without one, or for methods before arm angles were stored); a check-in with a photo whose arms are more than 2.8° off it is kept and flagged, and the app says so before it's saved. `noiseThreshold` is the server's noise band (0.062 = ±6.2%), so the app's chart always matches the score.
 
-`sinceLast` is the change since the previous `ok` measurement of the same method (flagged ones are skipped), scored with the same rule as the main score. It's `null` for flagged items and for the first `ok` item of each method. The app only displays it and never computes it.
+`sinceLast` is the change since the previous `ok` measurement of the same method (flagged ones, for either reason, are skipped), scored with the same rule as the main score. It's `null` for flagged items and for the first `ok` item of each method. The app only displays it and never computes it.
 
 ## Scores per item
 
@@ -172,6 +178,7 @@ Returns all of the signed-in user's measurements, oldest first, each with its sc
 |---|---|
 | Flagged (`shoulderCheck` isn't `ok`) | Status `flagged`, no percent change; shown greyed out |
 | A method's baseline | `ratio_result`, status `baseline` |
+| An `ok` item with a photo whose `armAngleDeg` is more than 2.8° from the baseline's mean | `off_pose_result`, status `flagged`, naming the photo furthest off; `shoulderCheck` stays `ok`, which tells the app the reason |
 | Any other `ok` item | `progress_result` against the baseline of its own method |
 | An `ok` item when its method has no baseline yet | Can't happen: the first `ok` item of each method is its baseline |
 

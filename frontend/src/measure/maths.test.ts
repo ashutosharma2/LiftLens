@@ -10,6 +10,7 @@ import {
   toPx,
   torsoCenterX,
   torsoPoints,
+  torsoTiltDeg,
   upperArmAngleDeg,
   upperArmAnglesDeg,
   isBackView,
@@ -160,6 +161,29 @@ describe("measureFront", () => {
   it("throws a clear error when no person is at the torso centre", () => {
     const row = Array(100).fill(B);
     expect(() => measureFront(BODY, 100, 200, () => row, P)).toThrow(/No person pixels/);
+  });
+
+  it("splits the shoulder width at the torso centre, the person's left half on the image's right", () => {
+    // Torso centre x=50; outline 22..90 on the shoulder row: the left arm (image right) held further out.
+    const leftOut: Record<number, number[]> = { ...rows, 40: span(22, 90) };
+    const result = measureFront(BODY, 100, 200, (y) => leftOut[y] ?? span(0, -1), P);
+    expect(result.leftShoulderHalfPx).toBe(40);
+    expect(result.rightShoulderHalfPx).toBe(28);
+    expect(result.leftShoulderHalfPx + result.rightShoulderHalfPx).toBe(result.shoulderWidthPx);
+  });
+});
+
+describe("torsoTiltDeg", () => {
+  it("is 0 for an upright torso and positive when the hips sit to the image's right", () => {
+    expect(torsoTiltDeg(torsoPoints(BODY, 100, 200))).toBeCloseTo(0);
+    // Hips 10 px right over a 100 px torso: atan(0.1) = 5.71°.
+    const leaning = landmarksWith({
+      [LANDMARK.LEFT_SHOULDER]: { x: 0.7, y: 0.2 },
+      [LANDMARK.RIGHT_SHOULDER]: { x: 0.3, y: 0.2 },
+      [LANDMARK.LEFT_HIP]: { x: 0.7, y: 0.7 },
+      [LANDMARK.RIGHT_HIP]: { x: 0.5, y: 0.7 },
+    });
+    expect(torsoTiltDeg(torsoPoints(leaning, 100, 200))).toBeCloseTo(5.71, 2);
   });
 });
 

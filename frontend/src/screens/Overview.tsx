@@ -85,7 +85,12 @@ function LatestScore({ history, latest }: { history: History; latest: HistoryIte
 
       {flagged ? (
         <div className="mt-6 max-w-lg">
-          <Notice tone="flag">Retake it with your arms slightly away from your sides and the next one will count.</Notice>
+          <Notice tone="flag">
+            {/* The shoulder outline passed, so the server flagged the arm angle (ADR-013). */}
+            {latest.shoulderCheck === 'ok'
+              ? 'Next time, hold your arms the way you did in your baseline and the check-in will count. The camera’s guide turns green when they match.'
+              : 'Retake it with your arms slightly away from your sides and the next one will count.'}
+          </Notice>
         </div>
       ) : (
         <div className="mt-8 max-w-xl">

@@ -107,3 +107,39 @@ def test_arm_angle_must_be_a_plausible_number(angle):
 def test_arm_angle_is_required():
     err = error_of(body_json(armAngleDeg=None))
     assert err.message == "Missing field: photos[0].armAngleDeg"
+
+
+OPTIONAL = {"leftArmAngleDeg": 9.5, "rightArmAngleDeg": 11.25, "leftShoulderHalfPx": 520.5, "rightShoulderHalfPx": 0, "torsoTiltDeg": -1.5}
+
+
+def test_optional_photo_numbers_are_accepted_and_kept():
+    parsed = parse_body(json.dumps(checkin(photos=[photo(**OPTIONAL), photo(), photo()])))
+    assert parsed.photos[0].extras == {name: float(value) for name, value in OPTIONAL.items()}
+    assert parsed.photos[1].extras == {}
+
+
+@pytest.mark.parametrize(
+    "name,bad,limits",
+    [
+        ("leftArmAngleDeg", 91, "0 and 90"),
+        ("rightArmAngleDeg", -0.5, "0 and 90"),
+        ("leftShoulderHalfPx", 10_001, "0 and 10000"),
+        ("rightShoulderHalfPx", "500", "0 and 10000"),
+        ("torsoTiltDeg", -91, "-90 and 90"),
+        ("torsoTiltDeg", True, "-90 and 90"),
+    ],
+)
+def test_optional_photo_numbers_must_be_in_range(name, bad, limits):
+    err = error_of(json.dumps(checkin(photos=[photo(), photo(**{name: bad}), photo()])))
+    assert (err.status, err.message) == (400, f"photos[1].{name} must be a number between {limits}")
+
+
+def test_a_full_precision_body_with_every_optional_number_fits_the_size_limit():
+    # The app sends JavaScript numbers unrounded: up to 17 significant digits each.
+    px, angle = 1234.5678901234567, 12.345678901234567
+    full = {name: px for name in ("shoulderJointPx", "hipJointPx", "torsoLengthPx", "leftShoulderHalfPx", "rightShoulderHalfPx")}
+    full.update({name: angle for name in ("armAngleDeg", "leftArmAngleDeg", "rightArmAngleDeg")})
+    full.update(shoulderEdgePx=1029, waistEdgePx=577, torsoTiltDeg=-1.2345678901234567)
+    raw = json.dumps(checkin(photos=[photo(**full) for _ in range(PHOTOS_PER_CHECKIN)]))
+    assert len(raw.encode("utf-8")) < MAX_BODY_BYTES
+    assert len(parse_body(raw).photos) == PHOTOS_PER_CHECKIN

@@ -359,11 +359,14 @@ flowchart LR
     Widths -- "hand at the<br/>shoulder line" --> Retake
     Widths -- "wrist or elbow at<br/>the waist edge" --> Retake
     Pose --> Angle["Upper-arm angle"]
-    Angle -- "> 2.8° from baseline's mean<br/>(5 to 35° if none)" --> Retake
+    Angle -- "first check-in:<br/>outside 5 to 35°" --> Retake
     Widths --> Check{"edge ÷ joint<br/>1.1 – 1.8?"}
     Joints --> Check
     Angle --> Check
-    Check -- "yes" --> Send["Use photo; after 3, Save:<br/>POST 3 photos + methodVersion"]
+    Check -- "yes" --> Off{"arms within 2.8°<br/>of baseline's mean?"}
+    Off -- "yes" --> Send["Use photo; after 3, Save:<br/>POST 3 photos + methodVersion"]
+    Off -- "no" --> Kept["Use photo or retake;<br/>the server won't score it"]
+    Kept --> Send
     Check -- "no" --> Flag["Use flagged or retake"]
     Flag --> Send
 ```
