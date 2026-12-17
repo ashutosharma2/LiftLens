@@ -56,6 +56,8 @@ The live preview is flipped left to right with CSS so it behaves like a mirror. 
 
 Pressing the button starts a 10 second countdown with beeps, so the person can step back with both arms free. When it ends, the current video frame is drawn onto a canvas and the camera turns off.
 
+During the countdown a live guide reads the joints from the camera up to 15 times a second and compares the arm angle with the baseline's: the outline and arms turn green, amber or orange, an arrow shows which arm to move, and a green ring means ready ([ADR-013](adr/013-live-pose-guide.md)). It only advises. The photo is taken when the countdown ends either way, and the checks below decide what happens to it. For the guide the pose model runs in video mode without the mask, and it switches back to photo mode before the photo is measured; on the 17 calibration photos that round trip left every reading unchanged.
+
 ### From a file
 
 An uploaded photo is decoded with `createImageBitmap(file, { imageOrientation: 'from-image' })`. Phones store photos sideways and record the rotation in the EXIF tag; this applies it, so the person stands upright before anything is measured.
@@ -292,7 +294,7 @@ Calibration runs through the app from now on, because the browser and the Python
 | Camera lens and distance | Unknown | Not handled: wide front cameras stretch whatever is closest to them |
 | Clothing at the waist row | Unknown | Not handled: a loose waistband widens the outline |
 
-The arm-angle check is the one that gets in the way at later check-ins. It asks for a precision that's hard to feel: 4° is invisible in a mirror, and relaxed arms wandered more than ±2.8° between sessions (the 2026-10-17 photos would have needed ±7.2°). Possible changes were tested on the calibration photos in the [pose model review](pose-model-review.md). The first one chosen is a live guide in the camera view, so the pose gets fixed before the photo is taken rather than after.
+The arm-angle check is the one that gets in the way at later check-ins. It asks for a precision that's hard to feel: 4° is invisible in a mirror, and relaxed arms wandered more than ±2.8° between sessions (the 2026-10-17 photos would have needed ±7.2°). Possible changes were tested on the calibration photos in the [pose model review](pose-model-review.md). The first one chosen is a live guide in the camera view, so the pose gets fixed before the photo is taken rather than after. Its first step, the arm angle, is built ([ADR-013](adr/013-live-pose-guide.md)); until step 3, a photo outside the tolerance is still a retake.
 
 ### Why the browser and Python disagree
 
@@ -329,7 +331,9 @@ A photo measured in one browser and again in another can still read up to about 
 | `frontend/src/capture/camera.ts` | Opens and closes the front camera |
 | `frontend/src/capture/photo.ts` | Frame or file to an upright canvas of at most 2,048 px |
 | `frontend/src/capture/flow.ts` | Capture screen state machine and 10 s countdown |
-| `frontend/src/measure/models.ts` | Loads the pose model; landmarks and the 0.5 person mask |
+| `frontend/src/capture/LiveGuide.tsx` | Live pose guide over the camera during the countdown |
+| `frontend/src/measure/guide.ts` | Arm angle against the baseline: colour, arm to move, smoothing |
+| `frontend/src/measure/models.ts` | Loads the pose model; landmarks and the 0.5 person mask; switches between photo and video mode |
 | `frontend/src/measure/maths.ts` | Rows, edge walk, widths, arm angle, check helpers |
 | `frontend/src/measure/checkin.ts` | The ordered checks, tolerances and retake messages |
 | `frontend/src/measure/photoSet.ts` | Three photos, mean ratio, request body |
