@@ -54,7 +54,7 @@ Measured on 2026-12-17 in the browser on the laptop's GPU, with the 17 calibrati
 - Switching modes took 20 ms one way and 11 ms back. A video frame took about 9 ms, after 340 ms for the first one.
 - On the same image, the live angle was within 0.6° of the photo's on average and 1.4° at most, and read lower on 8 of 12 photos. On a still image it moved 0.1° to 0.7° between frames. So the guide can show amber for a photo that passes: one photo read 8.5° (passing against a 10.3° baseline) but 7.1° live.
 - With a simulated camera (a calibration photo squeezed or stretched sideways to change the arm angle), green, amber, orange, the arrows and the ring all showed as intended, at laptop and phone widths, and the photo measured normally afterwards.
-- Not tried on a real phone yet. The camera needs HTTPS, so that means the live site.
+- First real use, reported on 2026-12-21: on my iPhone in Chrome, through the live site. The colours and arrows were readable from about 2 m, the photo passed the arm check when the guide showed green, and the check-in saved. Chrome on an iPhone uses Safari's engine (WebKit), as Apple requires outside the EU, but Safari itself hasn't been tried, and neither has an off-angle photo on the phone.
 - In video mode MediaPipe warns that it projects landmarks for a square region without the image size (`landmark_projection_calculator`). That may explain part of the live-photo difference; not investigated yet.
 - The first check-in after the deploy, on the laptop, was turned away again: 14.5° against 10.3°. The guide only runs with the app's own camera, so an uploaded photo never gets it. That retake is what step 3 removes.
 
