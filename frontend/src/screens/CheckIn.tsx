@@ -1,5 +1,4 @@
 import { useEffect, useReducer, useRef, useState, type DragEvent } from 'react'
-import { Camera, Frame, ImageUp, MoveHorizontal, PersonStanding, Repeat, ScanFace, Smartphone, type LucideIcon } from 'lucide-react'
 import { createBeeper, type Beeper } from '../capture/beep'
 import { BodyOutline } from '../capture/BodyOutline'
 import { openCamera, stopCamera } from '../capture/camera'
@@ -14,25 +13,21 @@ import { STEP_FOCUS, STEP_ID } from '../capture/stepFocus'
 import { preloadModels } from '../measure/models'
 import { isComplete, PHOTOS_PER_CHECKIN, type AcceptedPhoto } from '../measure/photoSet'
 import { buttonClass } from '../ui/buttonClass'
-import { Button, Notice, Viewfinder } from '../ui/kit'
+import { Button, Notice } from '../ui/kit'
 import { MeasureStep } from './MeasureStep'
 import { SaveStep } from './SaveStep'
 
 // The setup tips. The first is the only guard against a tilted phone, so keep it.
-const TIPS: { icon: LucideIcon; text: string }[] = [
-  { icon: Smartphone, text: 'Phone upright at chest height' },
-  { icon: MoveHorizontal, text: 'Step back about 2\u00a0m' },
-  { icon: PersonStanding, text: 'Face the camera, arms slightly out' },
-  { icon: Repeat, text: 'Same clothes, light and spot each time' },
+const TIPS = [
+  'Stand the phone upright at chest height.',
+  'Step back about 2\u00a0m.',
+  'Face the camera with your arms slightly out.',
+  'Use the same clothes, light and spot each time.',
 ]
 
-// What to look for on the review screen. Prompts for the person, not results:
-// nothing has been checked yet, so no ticks.
-const REVIEW_CHECKS: { icon: LucideIcon; text: string }[] = [
-  { icon: Frame, text: 'In frame' },
-  { icon: ScanFace, text: 'Facing camera' },
-  { icon: PersonStanding, text: 'Arms out' },
-]
+// What to look for on the review screen. Questions for the person, not results:
+// nothing has been checked yet.
+const REVIEW_CHECKS = ['Are you all in frame?', 'Facing the camera?', 'Arms slightly out?']
 
 /**
  * Guided check-in: three photos, each with a propped phone, front camera, body
@@ -171,19 +166,18 @@ export function CheckIn() {
         <title>New check-in | LiftLens</title>
         <div className="order-2 lg:order-none">
           <SetupDiagram />
-          <ul className="mt-7 grid gap-x-8 gap-y-4 sm:grid-cols-2">
-            {TIPS.map(({ icon: Icon, text }) => (
-              <li key={text} className="flex items-center gap-3 text-[0.9375rem]">
-                <Icon aria-hidden className="size-5 shrink-0 text-accent" strokeWidth={1.75} />
-                {text}
+          <ul className="mt-6 divide-y divide-line border-y border-line">
+            {TIPS.map((tip) => (
+              <li key={tip} className="py-2.5">
+                {tip}
               </li>
             ))}
           </ul>
         </div>
 
         <div {...STEP_FOCUS} className="outline-none focus-visible:outline-none">
-          <h1 className="text-title leading-tight">{done === 0 ? 'New check-in' : `Photo ${done + 1} of ${PHOTOS_PER_CHECKIN}`}</h1>
-          <p className="mt-2 max-w-md leading-relaxed text-muted">
+          <h1 className="heading">{done === 0 ? 'New check-in' : `Photo ${done + 1} of ${PHOTOS_PER_CHECKIN}`}</h1>
+          <p className="mt-3 max-w-md text-lg leading-relaxed">
             {done === 0
               ? `You'll take ${PHOTOS_PER_CHECKIN} photos, stepping out of frame between each. Their average is steadier than any single one.`
               : `Photo ${done} is measured. Step out of frame, come back in, then take the next one.`}
@@ -192,50 +186,43 @@ export function CheckIn() {
             <PhotoCount done={done} />
           </div>
 
-          <Viewfinder
-            active={dragging}
-            className={`mt-8 max-w-md rounded-md p-7 transition-colors duration-300 sm:p-9 ${dragging ? 'bg-raised' : 'bg-surface'}`}
+          <div
+            onDragEnter={() => setDragging(true)}
+            onDragOver={(event) => event.preventDefault()}
+            onDragLeave={(event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && setDragging(false)}
+            onDrop={onDrop}
+            className={`mt-7 max-w-md space-y-3 lg:border-2 lg:border-dashed lg:p-6 ${dragging ? 'border-ink bg-paper' : 'border-edge'}`}
           >
-            <div
-              onDragEnter={() => setDragging(true)}
-              onDragOver={(event) => event.preventDefault()}
-              onDragLeave={(event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && setDragging(false)}
-              onDrop={onDrop}
-              className="space-y-3"
+            <Button type="button" onClick={onOpenCamera} className="w-full">
+              Open camera
+            </Button>
+            <label
+              className={`${buttonClass('secondary', 'w-full cursor-pointer')} has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-blue`}
             >
-              <Button type="button" onClick={onOpenCamera} className="w-full">
-                <Camera aria-hidden className="size-5" strokeWidth={2} />
-                Open camera
-              </Button>
-              <label
-                className={`${buttonClass('secondary', 'w-full cursor-pointer')} has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-focus-visible:outline-accent`}
-              >
-                <ImageUp aria-hidden className="size-5" strokeWidth={1.75} />
-                Choose a photo
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={(event) => {
-                    const file = event.target.files?.[0]
-                    event.target.value = '' // so choosing the same file again still fires
-                    void onFile(file)
-                  }}
-                  className="sr-only"
-                />
-              </label>
-              {/* Dropping a file needs a mouse, so phones don't get the hint or the space for it. */}
-              <p className="hidden pt-1 text-center text-sm text-faint lg:block" aria-live="polite">
-                {dragging ? 'Drop it to measure it here' : 'or drop a front photo here'}
-              </p>
-            </div>
-          </Viewfinder>
+              Choose a photo
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(event) => {
+                  const file = event.target.files?.[0]
+                  event.target.value = '' // so choosing the same file again still fires
+                  void onFile(file)
+                }}
+                className="sr-only"
+              />
+            </label>
+            {/* Dropping a file needs a mouse, so phones don't get the hint or the space for it. */}
+            <p className="hidden text-center text-sm text-muted lg:block" aria-live="polite">
+              {dragging ? 'Drop it to measure it here' : 'or drop a front photo here'}
+            </p>
+          </div>
 
           {phase.problem && (
             <div className="mt-5 max-w-md">
               <Notice tone="error">{PROBLEM_MESSAGE[phase.problem]}</Notice>
             </div>
           )}
-          <p className="mt-5 max-w-md text-sm leading-relaxed text-faint">Photos are measured on this device and never uploaded.</p>
+          <p className="mt-5 max-w-md text-sm leading-relaxed text-muted">Photos are measured on this device and never uploaded.</p>
           {done > 0 && (
             <Button type="button" variant="quiet" onClick={onStartOver} className="mt-3 -ml-5">
               Start over
@@ -267,22 +254,21 @@ export function CheckIn() {
             {counting ? (
               <LiveGuide videoRef={videoRef} />
             ) : (
-              <BodyOutline lineWidth={1.2} className="text-ink drop-shadow-[0_0_3px_rgb(0_0_0_/_0.8)] transition-colors duration-500" />
+              <BodyOutline lineWidth={1.2} className="text-white drop-shadow-[0_0_3px_rgb(0_0_0_/_0.8)]" />
             )}
             {phase.kind === 'opening' && <Overlay>Starting camera…</Overlay>}
             {counting && (
               <>
                 <span
-                  key={phase.secondsLeft}
                   aria-live="assertive"
-                  className="numeral absolute top-2 right-5 animate-drop text-[20dvh] leading-none font-semibold text-accent drop-shadow-[0_2px_6px_rgb(0_0_0_/_0.8)]"
+                  className="reading absolute top-4 right-5 text-[20dvh] text-white drop-shadow-[0_2px_6px_rgb(0_0_0_/_0.8)]"
                 >
                   {phase.secondsLeft}
                 </span>
                 {/* Time running out, seen from the corner of an eye. */}
                 <span
                   aria-hidden
-                  className="absolute inset-x-0 bottom-0 h-2.5 origin-left animate-run-down bg-accent"
+                  className="absolute inset-x-0 bottom-0 h-2.5 origin-left animate-run-down bg-white"
                   style={{ animationDuration: `${COUNTDOWN_SECONDS}s` }}
                 />
               </>
@@ -291,15 +277,15 @@ export function CheckIn() {
         }
       >
         <div className="hidden lg:block">
-          <h1 className="text-2xl">{counting ? 'Get into the outline' : 'Line up with the outline'}</h1>
-          <p className="mt-2 leading-relaxed text-muted">
+          <h1 className="text-3xl leading-tight">{counting ? 'Get into the outline' : 'Line up with the outline'}</h1>
+          <p className="mt-3 text-lg leading-relaxed">
             {counting
               ? 'Hold still when the number runs out. The photo takes itself.'
               : `Press Start, then step back. You have ${COUNTDOWN_SECONDS} seconds to get into place.`}
           </p>
         </div>
         {!counting && (
-          <p className="text-center text-sm text-muted lg:hidden">Tap Start, then step back. You have {COUNTDOWN_SECONDS} seconds.</p>
+          <p className="text-center lg:hidden">Tap Start, then step back. You have {COUNTDOWN_SECONDS} seconds.</p>
         )}
         <div className="mt-4 lg:mt-8">
           {counting ? (
@@ -328,18 +314,15 @@ export function CheckIn() {
         picture={
           <Stage aspect={phase.photo.width / phase.photo.height}>
             <PhotoView photo={phase.photo} />
-            <BodyOutline className="text-accent/80" />
+            <BodyOutline className="text-white/80 drop-shadow-[0_0_2px_rgb(0_0_0_/_0.8)]" />
             {phase.source === 'camera' && <span aria-hidden className="pointer-events-none absolute inset-0 animate-flash bg-white" />}
           </Stage>
         }
       >
-        <h1 className="hidden text-2xl lg:block">Does this one work?</h1>
-        <ul aria-label="Check your photo" className="flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm lg:mt-5 lg:flex-col lg:gap-4 lg:text-base">
-          {REVIEW_CHECKS.map(({ icon: Icon, text }) => (
-            <li key={text} className="flex items-center gap-2 lg:gap-3">
-              <Icon aria-hidden className="size-4 shrink-0 text-accent lg:size-5" strokeWidth={1.75} />
-              {text}
-            </li>
+        <h1 className="hidden text-3xl leading-tight lg:block">Does this one work?</h1>
+        <ul aria-label="Check your photo" className="flex flex-wrap justify-center gap-x-5 gap-y-1 lg:mt-4 lg:flex-col lg:gap-2 lg:text-lg">
+          {REVIEW_CHECKS.map((check) => (
+            <li key={check}>{check}</li>
           ))}
         </ul>
         <div className="mt-5 grid grid-cols-2 gap-3 lg:mt-8">

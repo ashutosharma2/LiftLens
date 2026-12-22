@@ -16,8 +16,8 @@ import { LANDMARK, type Landmark, type Point } from '../measure/maths'
 import { detectJoints, preloadModels, setMode } from '../measure/models'
 import { BodyOutline } from './BodyOutline'
 
-const OUTLINE_CLASS: Record<GuideLevel, string> = { green: 'text-accent', amber: 'text-near', orange: 'text-far' }
-const STROKE_CLASS: Record<GuideLevel, string> = { green: 'stroke-accent', amber: 'stroke-near', orange: 'stroke-far' }
+const OUTLINE_CLASS: Record<GuideLevel, string> = { green: 'text-ready', amber: 'text-near', orange: 'text-far' }
+const STROKE_CLASS: Record<GuideLevel, string> = { green: 'stroke-ready', amber: 'stroke-near', orange: 'stroke-far' }
 
 /** What one camera frame showed, in that frame's pixels. */
 interface Reading {
@@ -110,10 +110,10 @@ export function LiveGuide({ videoRef }: { videoRef: RefObject<HTMLVideoElement |
     <>
       <BodyOutline
         lineWidth={1.6}
-        className={`drop-shadow-[0_0_3px_rgb(0_0_0_/_0.8)] transition-colors duration-300 ${guide ? OUTLINE_CLASS[guide.level] : 'text-ink'}`}
+        className={`drop-shadow-[0_0_3px_rgb(0_0_0_/_0.8)] transition-colors duration-300 ${guide ? OUTLINE_CLASS[guide.level] : 'text-white'}`}
       />
       {reading?.landmarks && <Skeleton reading={reading} landmarks={reading.landmarks} />}
-      {guide?.level === 'green' && <span aria-hidden className="pointer-events-none absolute inset-0 rounded-xl ring-[12px] ring-accent ring-inset" />}
+      {guide?.level === 'green' && <span aria-hidden className="pointer-events-none absolute inset-0 ring-[12px] ring-ready ring-inset" />}
       <p className="sr-only" aria-live="polite">
         {guideMessage(guide)}
       </p>
@@ -126,7 +126,7 @@ function Skeleton({ reading, landmarks }: { reading: Reading; landmarks: Landmar
   const { width, height, guide } = reading
   const at = (i: number): Point | null => (isSeen(landmarks[i]) ? { x: landmarks[i].x * width, y: landmarks[i].y * height } : null)
   const stroke = Math.max(width, height) / 110
-  const armClass = guide ? STROKE_CLASS[guide.level] : 'stroke-ink'
+  const armClass = guide ? STROKE_CLASS[guide.level] : 'stroke-white'
 
   let arrow: { from: Point; to: Point } | null = null
   const leftShoulder = at(LEFT_SHOULDER)
@@ -154,7 +154,7 @@ function Skeleton({ reading, landmarks }: { reading: Reading; landmarks: Landmar
           const p = at(a)
           const q = at(b)
           if (!p || !q) return null
-          return <line key={`${a}-${b}`} x1={p.x} y1={p.y} x2={q.x} y2={q.y} className={isArm ? armClass : 'stroke-ink/70'} />
+          return <line key={`${a}-${b}`} x1={p.x} y1={p.y} x2={q.x} y2={q.y} className={isArm ? armClass : 'stroke-white/70'} />
         })}
       </g>
       {arrow && guide && <Arrow {...arrow} stroke={stroke * 1.5} className={STROKE_CLASS[guide.level]} />}

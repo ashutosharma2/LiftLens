@@ -53,7 +53,7 @@ router.subscribe(({ location: at }) => history.replaceState(null, '', `#${at.pat
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <RouterProvider router={router} />
-    <p className="pointer-events-none fixed bottom-20 left-3 z-50 rounded-md bg-flag px-2 py-1 text-xs font-semibold text-ground md:bottom-3">
+    <p className="pointer-events-none fixed bottom-20 left-3 z-50 bg-yellow px-2 py-1 text-xs font-semibold text-ink md:bottom-3">
       Sample data
     </p>
   </StrictMode>,

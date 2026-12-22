@@ -33,12 +33,6 @@ export function daysAgo(timestamp: string, now: Date): string {
   return `${Math.floor(days / 30)} months ago`
 }
 
-export function greeting(now: Date, name: string): string {
-  const hour = now.getHours()
-  const part = hour >= 5 && hour < 12 ? 'Good morning' : hour >= 12 && hour < 18 ? 'Good afternoon' : 'Good evening'
-  return name ? `${part}, ${name}` : part
-}
-
 /** The server's noise threshold as people read it: 0.062 -> "±6.2%". */
 export function noiseLabel(threshold: number): string {
   return `±${+(threshold * 100).toFixed(1)}%`

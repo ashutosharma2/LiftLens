@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { daysAgo, greeting, noiseLabel } from './format'
+import { daysAgo, noiseLabel } from './format'
 
 const at = (year: number, month: number, day: number, hour = 12) => new Date(year, month - 1, day, hour)
 
@@ -15,15 +15,6 @@ describe('daysAgo', () => {
 
   it('never counts backwards when a clock is ahead', () => {
     expect(daysAgo(at(2026, 12, 13).toISOString(), now)).toBe('today')
-  })
-})
-
-describe('greeting', () => {
-  it('follows the time of day and uses a name when there is one', () => {
-    expect(greeting(at(2026, 12, 12, 8), 'Ashu')).toBe('Good morning, Ashu')
-    expect(greeting(at(2026, 12, 12, 15), '')).toBe('Good afternoon')
-    expect(greeting(at(2026, 12, 12, 23), '')).toBe('Good evening')
-    expect(greeting(at(2026, 12, 12, 3), '')).toBe('Good evening')
   })
 })
 

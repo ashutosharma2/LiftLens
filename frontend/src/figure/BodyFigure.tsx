@@ -2,25 +2,20 @@ import { useEffect, useEffectEvent, useRef } from 'react'
 import { region, type RegionId } from '../history/regions'
 import { motionEnabled } from '../ui/motion'
 import { loadAll, loadFrame, nearestFrame } from './bodyFrames'
-import { deltSize, frameAt, FRAMES, frontness, HEIGHT, MUSCLES, nearestTurn, shoulderLine, strongest, WAIST_LINE, WIDTH, type Line } from './bodyModel'
+import { deltSize, frameAt, frontness, HEIGHT, MUSCLES, nearestTurn, shoulderLine, strongest, WAIST_LINE, WIDTH, type Line } from './bodyModel'
 import { bodyRenderer, muscleValues } from './bodyRenderer'
 
-/** Where he stands before he turns to face the front. */
-const ENTER_FROM = -38
-const LINES_MS = 650
 const DEGREES_PER_PIXEL = 0.6
 const KEY_STEP = 30
 
 const rearDelts = MUSCLES.indexOf('shoulders')
 const muscleIndex = (id: RegionId) => (id === 'rearShoulders' ? rearDelts : MUSCLES.indexOf(id))
 const facing = (angle: number) => Math.cos((angle * Math.PI) / 180)
-const easeOut = (t: number) => 1 - (1 - Math.min(1, Math.max(0, t))) ** 3
 
-/** A width with a tick at each end, opened from its middle. */
-function caliper({ y, left, right }: Line, open: number): string {
-  const middle = (left + right) / 2
-  const x1 = (middle + (left - middle) * open).toFixed(1)
-  const x2 = (middle + (right - middle) * open).toFixed(1)
+/** A width with a tick at each end. */
+function caliper({ y, left, right }: Line): string {
+  const x1 = left.toFixed(1)
+  const x2 = right.toFixed(1)
   return `M${x1} ${y - 12}V${y + 12}M${x1} ${y}H${x2}M${x2} ${y - 12}V${y + 12}`
 }
 
@@ -49,11 +44,9 @@ interface Props {
 }
 
 /**
- * An anatomical figure that turns. What LiftLens measures is lit in the accent
- * colour, with a line across each width; a chosen muscle is picked out in a
- * neutral tone. His side delts follow the score. He turns to the front, the two
- * lines open, and his delts grow to this check-in's size; after that he only
- * moves when he's touched.
+ * An anatomical figure that turns. What LiftLens measures is blue, with a line
+ * across each width; any other muscle turns dark when it's chosen. His side
+ * delts follow the score. He only moves when he's touched.
  */
 export function BodyFigure({
   change,
@@ -101,22 +94,19 @@ export function BodyFigure({
       return () => canvas.remove()
     }
 
-    const still = !motionEnabled()
-    const look = { size: 0, focus: 0, measured: new Float32Array(MUSCLES.length), picked: new Float32Array(MUSCLES.length) }
-    let angle = still ? 0 : ENTER_FROM
+    const look = { size: deltSize(propsRef.current.change), focus: 0, measured: new Float32Array(MUSCLES.length), picked: new Float32Array(MUSCLES.length) }
+    let angle = 0
     let goal: number | null = 0
     let velocity = 0
     let ready = false
-    let seen = still
-    let arrived = still
-    let opened = still ? 1 : 0
     let frame = 0
     let before = 0
+    let drawn = false
     let gone = false
     let drag: { id: number; x: number; y: number; moved: boolean } | null = null
 
     function wake() {
-      if (!frame && ready && seen && !gone) {
+      if (!frame && ready && !gone) {
         before = 0
         frame = requestAnimationFrame(tick)
       }
@@ -127,7 +117,8 @@ export function BodyFigure({
       frame = 0
       const elapsed = before ? Math.min(50, now - before) : 16
       before = now
-      const step = (ms: number) => (motionEnabled() ? 1 - Math.exp(-elapsed / ms) : 1)
+      // The first picture is already as it should be; only later changes are gradual.
+      const step = (ms: number) => (drawn && motionEnabled() ? 1 - Math.exp(-elapsed / ms) : 1)
       let moving = false
 
       if (drag?.moved) {
@@ -135,10 +126,8 @@ export function BodyFigure({
       } else if (goal !== null) {
         const left = goal - angle
         angle += left * step(190)
-        if (Math.abs(goal - angle) < 0.3) {
-          angle = goal = nearestTurn(0, goal)
-          arrived = true
-        } else moving = true
+        if (Math.abs(goal - angle) < 0.3) angle = goal = nearestTurn(0, goal)
+        else moving = true
       } else if (Math.abs(velocity) > 0.004 && motionEnabled()) {
         angle += velocity * elapsed
         velocity *= Math.exp(-elapsed / 240)
@@ -152,12 +141,8 @@ export function BodyFigure({
         }
       }
 
-      if (arrived && opened < 1) {
-        opened = motionEnabled() ? Math.min(1, opened + elapsed / LINES_MS) : 1
-        moving = true
-      }
       const target = deltSize(propsRef.current.change)
-      if (arrived && opened === 1 && look.size !== target) {
+      if (look.size !== target) {
         look.size += (target - look.size) * step(propsRef.current.growMs)
         if (Math.abs(target - look.size) < 0.002) look.size = target
         else moving = true
@@ -168,7 +153,7 @@ export function BodyFigure({
       MUSCLES.forEach((id, i) => {
         const isChosen = chosen !== null && muscleIndex(chosen) === i
         const { measured } = region(id)
-        // Only the front photo is measured, so the accent fades as he turns away.
+        // Only the front photo is measured, so the blue fades as he turns away.
         const lit = measured ? inFront * (chosen === null || isChosen ? 1 : 0.5) : 0
         const pale = isChosen && !region(chosen).measured ? 1 : 0
         for (const [values, wanted] of [[look.measured, lit], [look.picked, pale]] as const) {
@@ -184,6 +169,7 @@ export function BodyFigure({
 
       const picture = nearestFrame(frameAt(angle))
       if (picture) draw!(picture, look)
+      drawn = true
       drawLines()
       turned(facing(angle) >= 0)
       const degrees = Math.round(((angle % 360) + 360) % 360) % 360
@@ -195,11 +181,10 @@ export function BodyFigure({
     /** The two widths are only true from the front, so the lines go as soon as he turns. */
     function drawLines() {
       const off = Math.abs(nearestTurn(0, angle))
-      const open = easeOut(opened)
       const shoulders = shoulderLine(look.size)
-      linesRef.current?.setAttribute('opacity', String(Math.min(open, Math.max(0, 1 - (off - 3) / 8))))
-      shoulderRef.current?.setAttribute('d', caliper(shoulders, open))
-      waistRef.current?.setAttribute('d', caliper(WAIST_LINE, open))
+      linesRef.current?.setAttribute('opacity', String(Math.min(1, Math.max(0, 1 - (off - 3) / 8))))
+      shoulderRef.current?.setAttribute('d', caliper(shoulders))
+      waistRef.current?.setAttribute('d', caliper(WAIST_LINE))
       shoulderLabelRef.current?.setAttribute('x', String(shoulders.bodyEdge + 18))
     }
 
@@ -222,34 +207,25 @@ export function BodyFigure({
       void loadAll(frameAt(angle))
     }
 
-    // The pictures are fetched as the figure comes near the screen, and he starts once he's on it.
+    // The pictures are fetched as the figure comes near the screen.
     const near = new IntersectionObserver(
       ([entry]) => {
         if (!entry.isIntersecting) return
         near.disconnect()
-        const first = still ? [0] : Array.from({ length: 7 }, (_, i) => (FRAMES - i) % FRAMES)
         // Only the front has to arrive. Any other angle that doesn't is covered by its neighbour.
-        Promise.allSettled(first.map(loadFrame)).then(([facingUs]) => {
-          if (gone) return
-          if (facingUs.status === 'rejected') return fail()
-          ready = true
-          wake()
-          if (!lazyTurn) wantAll()
-        })
+        loadFrame(0).then(
+          () => {
+            if (gone) return
+            ready = true
+            wake()
+            if (!lazyTurn) wantAll()
+          },
+          () => !gone && fail(),
+        )
       },
       { rootMargin: '400px' },
     )
     near.observe(stage)
-    const onScreen = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return
-        onScreen.disconnect()
-        seen = true
-        wake()
-      },
-      { threshold: 0.35 },
-    )
-    onScreen.observe(stage)
 
     function onDown(event: PointerEvent) {
       if (event.button !== 0 || drag) return
@@ -264,7 +240,6 @@ export function BodyFigure({
       if (!drag.moved) {
         if (Math.abs(by) < 6) return
         drag.moved = true
-        arrived = true
       }
       drag.x = event.clientX
       angle += by * DEGREES_PER_PIXEL
@@ -310,7 +285,6 @@ export function BodyFigure({
       gone = true
       cancelAnimationFrame(frame)
       near.disconnect()
-      onScreen.disconnect()
       stage.removeEventListener('pointerenter', wantAll)
       stage.removeEventListener('focus', wantAll)
       stage.removeEventListener('pointerdown', onDown)
@@ -356,11 +330,7 @@ export function BodyFigure({
       </div>
 
       {onFront && (
-        <div role="group" aria-label="View" className="relative grid grid-cols-2 rounded-[10px] border border-line bg-surface p-1">
-          <span
-            aria-hidden
-            className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-md bg-raised transition-transform duration-300 ease-measure ${front ? '' : 'translate-x-full'}`}
-          />
+        <div role="group" aria-label="View" className="flex">
           {VIEWS.map(({ angle, label }) => {
             const shown = front === (angle === 0)
             return (
@@ -369,7 +339,7 @@ export function BodyFigure({
                 type="button"
                 aria-pressed={shown}
                 onClick={() => figureRef.current.turn(angle)}
-                className={`relative min-h-10 rounded-md px-7 text-sm font-medium transition-colors ${shown ? 'text-ink' : 'text-muted hover:text-ink'}`}
+                className={`-ml-0.5 min-h-11 border-2 border-ink px-6 text-sm font-semibold first:ml-0 ${shown ? 'bg-ink text-paper' : 'hover:bg-paper'}`}
               >
                 {label}
               </button>

@@ -1,4 +1,3 @@
-import { Download } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { PASSWORD_RULES } from '../auth/amplify'
@@ -6,6 +5,7 @@ import { authErrorMessage } from '../auth/errors'
 import { account } from '../auth/session'
 import { useSession } from '../auth/sessionContext'
 import { download, toCsv, toJson } from '../history/exportData'
+import { TEXT_LINK } from '../ui/buttonClass'
 import { Button, Field, Notice, Rule } from '../ui/kit'
 import { motionSettingOn, setMotionSetting, systemReducesMotion } from '../ui/motion'
 
@@ -16,14 +16,14 @@ export function Settings() {
   return (
     <>
       <title>Settings | LiftLens</title>
-      <h1 className="py-10 text-title leading-tight lg:pt-14">Settings</h1>
-      <Section title="Profile" text="Your name is only used to greet you. It's kept with your account, not with your check-ins.">
+      <h1 className="heading pt-6 pb-8 sm:pt-10">Settings</h1>
+      <Section title="Profile" text="Your name is only used in the heading over your check-ins. It's kept with your account, not with your check-ins.">
         <ProfileForm />
       </Section>
       <Section title="Password" text="You stay signed in on this device.">
         <PasswordForm />
       </Section>
-      <Section title="Motion" text="Scanning, rolling numbers and page transitions.">
+      <Section title="Motion" text="A poster moving to its report, the figure as it turns, and loading.">
         <MotionSwitch />
       </Section>
       <Section title="Privacy" text="What LiftLens keeps, and what never leaves this device.">
@@ -46,10 +46,10 @@ function Section({ title, text, children }: { title: string; text: string; child
   return (
     <section>
       <Rule />
-      <div className="grid gap-6 py-10 lg:grid-cols-[18rem_1fr] lg:gap-16">
+      <div className="grid gap-6 pt-6 pb-12 lg:grid-cols-[20rem_1fr] lg:gap-16">
         <div>
-          <h2 className="text-lg">{title}</h2>
-          <p className="mt-1 text-sm leading-relaxed text-faint">{text}</p>
+          <h2 className="text-xl">{title}</h2>
+          <p className="mt-1 leading-relaxed text-muted">{text}</p>
         </div>
         <div className="max-w-lg">{children}</div>
       </div>
@@ -159,15 +159,11 @@ function MotionSwitch() {
             setMotionSetting(e.target.checked)
             setOn(e.target.checked)
           }}
-          className="peer sr-only"
-        />
-        <span
-          aria-hidden
-          className="relative h-7 w-12 rounded-full bg-line transition-colors duration-200 peer-checked:bg-deep peer-focus-visible:outline-2 peer-focus-visible:outline-offset-3 peer-focus-visible:outline-accent after:absolute after:top-1 after:left-1 after:size-5 after:rounded-full after:bg-ink after:transition-transform after:duration-300 after:ease-settle peer-checked:after:translate-x-5"
+          className="size-6 accent-ink"
         />
       </label>
       {on && systemReducesMotion() && (
-        <p className="mt-2 text-sm leading-relaxed text-faint">Your device asks for less motion, so animations stay off here too.</p>
+        <p className="mt-2 leading-relaxed text-muted">Your device asks for less motion, so animations stay off here too.</p>
       )}
     </>
   )
@@ -186,8 +182,8 @@ function Privacy() {
     <dl className="space-y-5">
       {facts.map(({ title, text }) => (
         <div key={title}>
-          <dt className="font-medium">{title}</dt>
-          <dd className="mt-0.5 leading-relaxed text-muted">{text}</dd>
+          <dt className="font-semibold">{title}</dt>
+          <dd className="mt-0.5 leading-relaxed">{text}</dd>
         </div>
       ))}
     </dl>
@@ -209,7 +205,7 @@ function Data() {
           disabled={count === 0}
           onClick={() => save('csv', 'text/csv', toCsv(history!))}
         >
-          <Download aria-hidden className="size-4" /> Download CSV
+          Download CSV
         </Button>
         <Button
           type="button"
@@ -217,10 +213,10 @@ function Data() {
           disabled={count === 0}
           onClick={() => save('json', 'application/json', toJson(history!))}
         >
-          <Download aria-hidden className="size-4" /> Download JSON
+          Download JSON
         </Button>
       </div>
-      <p className="mt-4 text-sm leading-relaxed text-faint">
+      <p className="mt-4 leading-relaxed text-muted">
         {history && count === 0 ? "There's nothing to download until your first check-in. " : ''}
         Deleting check-ins isn't possible in the app yet.
       </p>
@@ -264,25 +260,24 @@ function SignOut() {
   )
 }
 
-/** The figure's licence (CC BY 4.0) asks for this credit wherever it's used. */
+/** The figure's licence (CC BY 4.0) asks for its credit wherever it's used. */
 function Credits() {
-  const link = 'text-ink underline decoration-deep underline-offset-4 transition-colors hover:decoration-accent'
   return (
-    <p className="leading-relaxed text-muted">
+    <p className="leading-relaxed">
       The muscles on the body map are adapted from{' '}
-      <a href="https://github.com/robin38n/human-muscle-rig" className={link}>
+      <a href="https://github.com/robin38n/human-muscle-rig" className={TEXT_LINK}>
         human-muscle-rig
       </a>{' '}
       © 2026 Robin Neubauer, licensed under{' '}
-      <a href="https://creativecommons.org/licenses/by/4.0/" className={link}>
+      <a href="https://creativecommons.org/licenses/by/4.0/" className={TEXT_LINK}>
         CC BY 4.0
       </a>
       . That work is adapted from{' '}
-      <a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/" className={link}>
+      <a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/" className={TEXT_LINK}>
         BodyParts3D
       </a>
       , © The Database Center for Life Science, licensed under CC Attribution 4.0 International. For LiftLens they were reposed, reshaped and
-      resculpted. The head was made with MakeHuman (CC0).
+      resculpted. The head was made with MakeHuman (CC0). The typeface is Archivo by Omnibus-Type, under the SIL Open Font License.
     </p>
   )
 }

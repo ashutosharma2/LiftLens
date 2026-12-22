@@ -50,7 +50,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     loadHistory().catch(() => {}) // shown through `error`
-    // Without a profile the greeting just has no name.
+    // Without a profile the heading over the check-ins just has no name.
     account.profile().then(setProfile, () => {})
   }, [loadHistory])
 

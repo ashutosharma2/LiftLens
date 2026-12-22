@@ -1,23 +1,24 @@
-import { ChartSpline, Plus, Settings2, SquareUser, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router'
 import { account } from '../auth/session'
 import { SessionProvider } from '../auth/SessionProvider'
 import { buttonClass } from '../ui/buttonClass'
-import { Mark, Wordmark } from '../ui/kit'
+import { Wordmark } from '../ui/kit'
 import { useFocusOnArrival } from '../ui/useFocusOnArrival'
 
-const PAGES: { to: string; label: string; icon: LucideIcon }[] = [
-  { to: '/', label: 'Overview', icon: SquareUser },
-  { to: '/progress', label: 'Progress', icon: ChartSpline },
-  { to: '/settings', label: 'Settings', icon: Settings2 },
+const PAGES = [
+  { to: '/', label: 'Overview' },
+  { to: '/progress', label: 'Progress' },
+  { to: '/settings', label: 'Settings' },
 ]
 
 /** Full page shown while the app works out what to show. */
 export function Loading() {
   return (
     <div role="status" className="flex min-h-dvh items-center justify-center">
-      <Mark className="size-10 animate-loading" />
+      <span aria-hidden className="animate-loading">
+        <Wordmark />
+      </span>
       <span className="sr-only">Loading</span>
     </div>
   )
@@ -39,7 +40,7 @@ export function AppLayout() {
   const focused = pathname === '/check-in'
   return (
     <SessionProvider>
-      <a href="#main" className="sr-only z-50 rounded-md bg-accent px-4 py-2 font-semibold text-ground focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
+      <a href="#main" className="sr-only z-50 bg-ink px-4 py-2 font-semibold text-paper focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
         Skip to content
       </a>
       <Header focused={focused} />
@@ -66,14 +67,13 @@ function Main({ focused }: { focused: boolean }) {
 
 function Header({ focused }: { focused: boolean }) {
   return (
-    <header className="sticky top-0 z-30 border-b border-line/60 bg-ground" style={{ viewTransitionName: 'topbar' }}>
+    <header className="sticky top-0 z-30 bg-ground">
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-4 px-5 sm:px-8 md:gap-10">
-        <Link to="/" viewTransition aria-label="LiftLens overview" className="flex min-h-11 items-center">
+        <Link to="/" aria-label="LiftLens overview" className="flex min-h-11 items-center">
           <Wordmark />
         </Link>
         {focused ? (
-          <Link to="/" viewTransition className={buttonClass('quiet', 'ml-auto -mr-3 px-3 whitespace-nowrap')}>
-            <X aria-hidden className="size-5" strokeWidth={1.75} />
+          <Link to="/" className={buttonClass('quiet', 'ml-auto -mr-5 whitespace-nowrap')}>
             Leave check-in
           </Link>
         ) : (
@@ -84,29 +84,17 @@ function Header({ focused }: { focused: boolean }) {
                   key={to}
                   to={to}
                   end={to === '/'}
-                  viewTransition
                   className={({ isActive }) =>
-                    `relative flex items-center text-[0.9375rem] font-medium transition-colors ${isActive ? 'text-ink' : 'text-muted hover:text-ink'}`
+                    `flex items-center border-y-4 border-transparent font-semibold ${isActive ? 'border-b-ink' : 'text-muted hover:text-ink'}`
                   }
                 >
-                  {({ isActive }) => (
-                    <>
-                      {label}
-                      {isActive && (
-                        <span
-                          aria-hidden
-                          className="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-accent"
-                          style={{ viewTransitionName: 'nav-marker' }}
-                        />
-                      )}
-                    </>
-                  )}
+                  {label}
                 </NavLink>
               ))}
             </nav>
-            {/* On phones the tab bar has it. The wrapper hides it, because the button's own display would win. */}
+            {/* On phones the bottom bar has it. The wrapper hides it, because the button's own display would win. */}
             <div className="ml-auto hidden md:block">
-              <Link to="/check-in" viewTransition className={buttonClass()}>
+              <Link to="/check-in" className={buttonClass()}>
                 New check-in
               </Link>
             </div>
@@ -119,42 +107,22 @@ function Header({ focused }: { focused: boolean }) {
 
 /** Phone navigation, with the check-in in thumb's reach. */
 function TabBar() {
-  const [overview, progress, settings] = PAGES
-  const tab = ({ to, label, icon: Icon }: (typeof PAGES)[number]) => (
-    <NavLink
-      key={to}
-      to={to}
-      end={to === '/'}
-      viewTransition
-      className={({ isActive }) =>
-        `relative flex flex-1 flex-col items-center justify-center gap-1 text-xs font-medium ${isActive ? 'text-ink' : 'text-faint'}`
-      }
-    >
-      {({ isActive }) => (
-        <>
-          {isActive && (
-            <span aria-hidden className="absolute top-0 h-0.5 w-10 rounded-full bg-accent" style={{ viewTransitionName: 'nav-marker' }} />
-          )}
-          <Icon aria-hidden className="size-5" strokeWidth={1.75} />
-          {label}
-        </>
-      )}
-    </NavLink>
-  )
   return (
-    <nav
-      aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-30 flex h-18 border-t border-line bg-ground pb-[env(safe-area-inset-bottom)] md:hidden"
-      style={{ viewTransitionName: 'tabbar' }}
-    >
-      {tab(overview)}
-      {tab(progress)}
-      {tab(settings)}
-      <Link to="/check-in" viewTransition className="flex flex-1 flex-col items-center justify-center gap-1 text-xs font-medium text-ink">
-        <span className="flex size-7 items-center justify-center rounded-[9px] bg-accent text-ground transition-transform active:scale-90">
-          <Plus aria-hidden className="size-5" strokeWidth={2.25} />
-        </span>
-        Check in
+    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex h-16 border-t-2 border-ink bg-ground md:hidden">
+      {PAGES.map(({ to, label }) => (
+        <NavLink
+          key={to}
+          to={to}
+          end={to === '/'}
+          className={({ isActive }) =>
+            `flex flex-1 items-center justify-center border-y-4 border-transparent text-sm font-semibold ${isActive ? 'border-t-ink' : 'text-muted'}`
+          }
+        >
+          {label}
+        </NavLink>
+      ))}
+      <Link to="/check-in" className="flex flex-[1.35] items-center justify-center bg-ink text-sm font-semibold whitespace-nowrap text-paper -outline-offset-6 focus-visible:outline-paper">
+        New check-in
       </Link>
     </nav>
   )

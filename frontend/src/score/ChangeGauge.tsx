@@ -4,9 +4,9 @@ import { noiseLabel } from '../history/format'
 import { gaugeScale } from './gauge'
 
 /**
- * One change next to the noise band, centred on no change. The needle swings
- * out from the middle. It only takes the accent colour once it has left the
- * band: inside it, there's nothing to read into.
+ * One change on a ruler, centred on no change, with the noise band marked on
+ * it. The marker turns red once it has left the band, like the posters: inside
+ * it, there's nothing to read into.
  */
 export function ChangeGauge({ score, noiseThreshold, from }: { score: Score; noiseThreshold: number; from: string }) {
   const isBaseline = score.status === 'baseline'
@@ -19,33 +19,24 @@ export function ChangeGauge({ score, noiseThreshold, from }: { score: Score; noi
 
   return (
     <div role="img" aria-label={summary} className="select-none">
-      <div className="relative h-20">
+      <div className="relative h-20 border-b-2 border-ink">
+        <div aria-hidden className="absolute bottom-0 h-10 bg-paper" style={{ left: `${bandLeft}%`, width: `${bandRight - bandLeft}%` }} />
         {/* Scale marks, so the distance can be read without numbers everywhere. */}
-        <div aria-hidden className="absolute inset-x-0 bottom-0 flex h-3 justify-between">
+        <div aria-hidden className="absolute inset-x-0 bottom-0 flex h-4 items-end justify-between">
           {Array.from({ length: 41 }, (_, i) => (
-            <span key={i} className={`w-px ${i % 10 === 0 ? 'h-3 bg-faint' : 'h-1.5 self-end bg-line'}`} />
+            <span key={i} className={`w-px bg-ink ${i % 10 === 0 ? 'h-4' : 'h-2'}`} />
           ))}
         </div>
-        <div
-          aria-hidden
-          className="absolute bottom-0 h-11 origin-center animate-caliper rounded-t-md border-x border-deep/70 bg-deep/20"
-          style={{ left: `${bandLeft}%`, width: `${bandRight - bandLeft}%` }}
-        />
-        <span aria-hidden className="absolute bottom-0 left-1/2 h-11 w-px bg-deep" />
         {!isBaseline && (
-          <div aria-hidden className="absolute bottom-0 h-full animate-needle" style={{ left: `${marker}%`, animationDelay: '0.25s' }}>
-            <span className={`absolute bottom-0 left-0 h-13 w-0.5 -translate-x-1/2 rounded-full ${clear ? 'bg-accent' : 'bg-ink'}`} />
-            <span
-              className={`numeral absolute top-0 left-0 -translate-x-1/2 whitespace-nowrap text-base font-semibold ${clear ? 'text-accent' : 'text-ink'}`}
-            >
-              {formatPercent(change)}
-            </span>
+          <div aria-hidden className="absolute bottom-0 h-full" style={{ left: `${marker}%` }}>
+            <span className={`absolute bottom-0 left-0 h-12 w-2.5 -translate-x-1/2 border-2 border-ink ${clear ? 'bg-red' : 'bg-blue'}`} />
+            <span className="numeral absolute top-0 left-0 -translate-x-1/2 text-lg font-bold whitespace-nowrap">{formatPercent(change)}</span>
           </div>
         )}
       </div>
-      <div aria-hidden className="numeral relative mt-2 flex justify-between text-[0.8125rem] tracking-normal text-faint">
+      <div aria-hidden className="numeral relative mt-2 flex justify-between text-sm text-muted">
         <span>{formatPercent(-limit)}</span>
-        <span className="absolute left-1/2 -translate-x-1/2 text-muted">Noise band {noiseLabel(noiseThreshold)}</span>
+        <span className="absolute left-1/2 -translate-x-1/2">Noise band {noiseLabel(noiseThreshold)}</span>
         <span>{formatPercent(limit)}</span>
       </div>
     </div>
