@@ -1,6 +1,6 @@
 # ADR-011: Build the app around one figure and one score, with a page per check-in
 
-- Status: Accepted
+- Status: Accepted. The look and the scan-line figure were replaced by [ADR-014](014-posters-and-a-plain-app.md); the pages, addresses and rules about verdicts still hold
 - Date: 2026-12-13
 
 ## Scenario

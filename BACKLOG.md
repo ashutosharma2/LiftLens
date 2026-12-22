@@ -43,4 +43,6 @@
 - [ ] Compare any two check-ins with a verdict: the API scores each one against the baseline and the one before it only, so the Progress page shows other pairs without one (ADR-011)
 - [ ] Delete a check-in: needs the API, and a decision about the numbers in saved links (ADR-011)
 - [ ] A female version of the anatomical figure (ADR-012)
-- [ ] Framing moves one photo's ratio: the 3D figure, whose real ratio is 2.00, read 1.84 to 1.99 in the app when only its position, size and background changed (2026-12-13, one photo each, synthetic pictures). The app vs Python gap above doesn't explain it, since that's GPU against CPU on the same picture, and the figure gives a way to test it with a known answer
+- [ ] Framing moves one photo's ratio: the 3D figure, whose real ratio is 2.00, read 1.84 to 1.99 in the app when only its position, size and background changed (2026-12-13, one photo each, synthetic pictures). The app vs Python gap above doesn't explain it, since that's GPU against CPU on the same picture, and the figure gives a way to test it with a known answer. On 2026-12-22 the same figure on a plain grey background read 1.62 to 1.92 when it moved by 2 px or less, almost all of it at the waist's edges; the same pixels always read the same
+- [ ] Photo posters, made and kept on the phone, with Save to Photos (ADR-014, step 2). First test storage on my iPhone: Chrome after a week, and an app on the home screen
+- [ ] Tape strips on the Progress page and a new design for the signed-out pages (ADR-014, step 3)
