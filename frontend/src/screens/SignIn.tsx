@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { authErrorMessage } from '../auth/errors'
 import { safeNext } from '../auth/next'
+import { TEXT_LINK } from '../ui/buttonClass'
 import { Button, Field, Notice } from '../ui/kit'
 import { AuthPage } from './AuthPage'
 
@@ -40,7 +41,7 @@ export function SignIn() {
   }
 
   return (
-    <AuthPage title="Sign in" subtitle="Welcome back." intro>
+    <AuthPage title="Sign in" intro>
       <form onSubmit={onSubmit} className="space-y-4">
         {params.get('verified') && <Notice tone="info">Email confirmed. Sign in to continue.</Notice>}
         {params.get('reset') && <Notice tone="info">Password changed. Sign in with your new password.</Notice>}
@@ -59,11 +60,11 @@ export function SignIn() {
           {busy ? 'Signing in…' : 'Sign in'}
         </Button>
       </form>
-      <div className="mt-3 flex justify-between text-sm">
-        <Link to="/signup" className="flex min-h-11 items-center font-medium text-accent underline-offset-4 hover:underline">
+      <div className="mt-3 flex justify-between">
+        <Link to="/signup" className={`flex min-h-11 items-center ${TEXT_LINK}`}>
           Create an account
         </Link>
-        <Link to="/forgot-password" className="flex min-h-11 items-center text-muted transition-colors hover:text-ink">
+        <Link to="/forgot-password" className={`flex min-h-11 items-center ${TEXT_LINK}`}>
           Forgot password?
         </Link>
       </div>

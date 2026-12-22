@@ -12,7 +12,7 @@ import { STEP_FOCUS } from './stepFocus'
 export function Stage({ aspect, withResult = false, children }: { aspect: number; withResult?: boolean; children: ReactNode }) {
   return (
     <div
-      className={`relative mx-auto overflow-hidden rounded-xl bg-black ring-1 ring-line lg:[--room:13rem] ${withResult ? '[--room:24.5rem]' : '[--room:13rem]'}`}
+      className={`relative mx-auto overflow-hidden bg-black lg:[--room:13rem] ${withResult ? '[--room:24.5rem]' : '[--room:13rem]'}`}
       style={{ aspectRatio: aspect, width: `min(100%, calc((100dvh - var(--room)) * ${aspect}))` }}
     >
       {children}
@@ -21,7 +21,7 @@ export function Stage({ aspect, withResult = false, children }: { aspect: number
 }
 
 export function Overlay({ children }: { children: ReactNode }) {
-  return <div className="absolute inset-0 flex items-center justify-center bg-black/40 text-ink">{children}</div>
+  return <div className="absolute inset-0 flex items-center justify-center bg-black/50 text-paper">{children}</div>
 }
 
 /** Shows the in-memory photo canvas without copying it anywhere. */

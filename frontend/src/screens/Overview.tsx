@@ -2,218 +2,157 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import type { History, HistoryItem } from '../api/client'
 import { useSession } from '../auth/sessionContext'
-import { ScanFigure } from '../figure/ScanFigure'
-import { CheckInRow } from '../history/CheckInRow'
-import { daysAgo, greeting, noiseLabel } from '../history/format'
-import { checkInNumber, comparable } from '../history/report'
-import { changeHeadline, latestSinceLast } from '../history/trend'
-import { TrendChart } from '../history/TrendChart'
-import { ChangeGauge } from '../score/ChangeGauge'
-import { buttonClass } from '../ui/buttonClass'
-import { Notice, Rule, Skeleton } from '../ui/kit'
-import { RollingNumber } from '../ui/RollingNumber'
+import { daysAgo, mediumDate, shortDate } from '../history/format'
+import { checkInNumber } from '../history/report'
+import { caption, verdict } from '../history/words'
+import { PosterLink } from '../poster/PosterLink'
+import { buttonClass, TEXT_LINK } from '../ui/buttonClass'
+import { Button, Notice, Rule, Skeleton } from '../ui/kit'
 import { LoadError } from './LoadError'
 
-/** Drawn when there's no score to draw: a plain body, never presented as the user's. */
-const EXAMPLE_RATIO = 1.55
-const RECENT = 4
+/** Posters on the wall before "Show all". */
+const RECENT = 8
 
-/** Where things stand now: the latest score, what changed, and the next step. */
+/** As wide as the page on phones; beside the words on large screens, as tall as the window allows. */
+const HERO = 'w-full sm:max-w-md lg:w-[min(30rem,calc((100dvh-9rem)*0.75))] lg:max-w-none'
+const HERO_GRID = 'grid gap-x-14 gap-y-6 pt-5 pb-14 sm:pt-8 lg:grid-cols-[auto_1fr] lg:items-end lg:pb-16'
+
+/** The latest check-in as a poster, what it says, and the posters before it. */
 export function Overview() {
-  const { history, error, profile } = useSession()
+  const { history, error } = useSession()
   const latest = history?.measurements.at(-1) ?? null
-  const [now] = useState(() => new Date())
 
   return (
     <>
       <title>Overview | LiftLens</title>
-      <div className="grid lg:min-h-[calc(100dvh-4rem)] lg:grid-cols-[1.15fr_1fr] lg:gap-10">
-        <div className="flex flex-col justify-center py-10 lg:py-14">
-          <h1 className="text-title leading-tight">{greeting(now, profile.name)}</h1>
-          {history && latest && <p className="mt-1.5 text-muted">Your last check-in was {daysAgo(latest.timestamp, now)}.</p>}
-          {history && !latest && <p className="mt-1.5 text-muted">Take your first check-in and this page becomes yours.</p>}
-
-          <div className="mt-8 lg:mt-12">
-            {error && !history ? (
-              <LoadError message={error} />
-            ) : !history ? (
-              <ScoreSkeleton />
-            ) : latest ? (
-              <LatestScore history={history} latest={latest} />
-            ) : (
-              <FirstSteps />
-            )}
-          </div>
+      {error && !history ? (
+        <div className="py-10">
+          <LoadError wholePage message={error} />
         </div>
-
-        {/* On phones the figure sits behind the top of the page's second half, cut at the hips. */}
-        <div className="relative -mx-5 h-[26rem] sm:mx-0 lg:order-none lg:h-auto">
-          <div className="absolute inset-0 py-4 lg:sticky lg:top-16 lg:h-[calc(100dvh-4rem)] lg:py-10">
-            <ScanFigure
-              ratio={latest?.shoulderToWaist ?? EXAMPLE_RATIO}
-              tone={latest ? (latest.score.status === 'flagged' ? 'flag' : 'accent') : 'quiet'}
-              scanning={!history && !error}
-              labels={Boolean(latest)}
-              label={
-                latest
-                  ? `A body drawn from your latest score: shoulders ${latest.shoulderToWaist.toFixed(2)} times as wide as the waist. Only those two widths are measured.`
-                  : 'An example body made of scan lines'
-              }
-            />
-          </div>
-        </div>
-      </div>
-
-      {history && latest && <Below history={history} />}
-    </>
-  )
-}
-
-function LatestScore({ history, latest }: { history: History; latest: HistoryItem }) {
-  const flagged = latest.score.status === 'flagged'
-  const isBaseline = latest.score.status === 'baseline'
-  return (
-    <>
-      <p className="text-lg text-muted">Shoulder to waist</p>
-      <div style={{ viewTransitionName: 'score' }} className="-ml-[0.5rem] w-fit sm:-ml-3">
-        <RollingNumber
-          value={latest.shoulderToWaist.toFixed(2)}
-          className={`text-score font-semibold ${flagged ? 'text-flag' : 'text-ink'}`}
-        />
-      </div>
-      <p className="mt-4 max-w-[34rem] text-lg leading-relaxed text-muted">{latest.score.explanation}</p>
-
-      {flagged ? (
-        <div className="mt-6 max-w-lg">
-          <Notice tone="flag">
-            {/* The shoulder outline passed, so the server flagged the arm angle (ADR-013). */}
-            {latest.shoulderCheck === 'ok'
-              ? 'Next time, hold your arms the way you did in your baseline and the check-in will count. The camera’s guide turns green when they match.'
-              : 'Retake it with your arms slightly away from your sides and the next one will count.'}
-          </Notice>
-        </div>
+      ) : !history ? (
+        <Loading />
+      ) : latest ? (
+        <>
+          <Latest history={history} latest={latest} />
+          {history.measurements.length > 1 && <Wall history={history} />}
+        </>
       ) : (
-        <div className="mt-8 max-w-xl">
-          <ChangeGauge score={latest.score} noiseThreshold={history.noiseThreshold} from="your baseline" />
-          {isBaseline && (
-            <p className="mt-4 text-sm leading-relaxed text-faint">
-              This is your baseline. Later check-ins are compared with it, and a change has to leave the {noiseLabel(history.noiseThreshold)}{' '}
-              band before it counts.
-            </p>
-          )}
-        </div>
+        <FirstSteps />
       )}
-
-      <div className="mt-10 flex flex-wrap gap-3">
-        <Link to="/check-in" viewTransition className={buttonClass()}>
-          New check-in
-        </Link>
-        <Link to={`/check-ins/${checkInNumber(history, latest)}`} viewTransition className={buttonClass('secondary')}>
-          Open the report
-        </Link>
-      </div>
     </>
   )
 }
 
-/** Trend and recent check-ins, under the fold on large screens. */
-function Below({ history }: { history: History }) {
-  const scored = comparable(history)
-  const since = latestSinceLast(scored)
-  const baseline = scored.find((m) => m.isBaseline) ?? scored[0]
-  const recent = history.measurements.slice(-RECENT).reverse()
-
+function Latest({ history, latest }: { history: History; latest: HistoryItem }) {
+  const [now] = useState(() => new Date())
+  const { headline, detail } = verdict(history, latest)
+  const number = checkInNumber(history, latest)
   return (
-    <section className="pt-6 lg:pt-10">
-      <Rule />
-      <div className="grid grid-cols-1 gap-12 pt-10 lg:grid-cols-[1.6fr_1fr] lg:gap-16">
-        <div>
-          <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-            <h2 className="text-xl">Your trend</h2>
-            {scored.length >= 2 && (
-              <Link to="/progress" viewTransition className="-my-3 flex min-h-11 items-center text-sm font-medium text-accent underline-offset-4 hover:underline">
-                Explore progress
-              </Link>
-            )}
+    <section aria-label="Latest check-in" className={HERO_GRID}>
+      <div className={HERO}>
+        <PosterLink item={latest} number={number} labelled label={`Poster of your latest check-in: ${latest.shoulderToWaist.toFixed(2)}. Open the report`} />
+      </div>
+      <div className="max-w-xl">
+        <h1 className="heading">{headline}</h1>
+        <p className="mt-3 text-lg leading-relaxed">{detail}</p>
+        {latest.score.status === 'flagged' && (
+          <div className="mt-5">
+            <Notice tone="flag">
+              {/* The shoulder outline passed, so the server flagged the arm angle (ADR-013). */}
+              {latest.shoulderCheck === 'ok'
+                ? 'Next time, hold your arms the way you did in your baseline. The outline on the camera turns green when they match.'
+                : 'Next time, hold your arms slightly away from your sides.'}
+            </Notice>
           </div>
-          {scored.length >= 2 ? (
-            <>
-              {since && (
-                <p className="mt-2 text-muted">
-                  <span className="numeral font-semibold tracking-normal text-ink">{changeHeadline(since.since)}</span> since your previous
-                  check-in
-                </p>
-              )}
-              <div className="mt-6">
-                <TrendChart
-                  items={scored}
-                  baseline={baseline.shoulderToWaist}
-                  noiseThreshold={history.noiseThreshold}
-                  selected={scored.at(-1)}
-                />
-              </div>
-            </>
-          ) : (
-            <p className="mt-3 max-w-md leading-relaxed text-muted">
-              A trend needs two check-ins that count. It appears here after your next one.
-            </p>
-          )}
-        </div>
+        )}
+        <p className="mt-5 text-muted">
+          Checked in {daysAgo(latest.timestamp, now)}.{' '}
+          <Link to={`/check-ins/${number}`} viewTransition className={TEXT_LINK}>
+            Open the report
+          </Link>
+        </p>
+      </div>
+    </section>
+  )
+}
 
-        <div>
-          <h2 className="text-xl">Recent check-ins</h2>
-          <ul className="mt-3 divide-y divide-line/60">
-            {recent.map((item) => (
-              <CheckInRow
-                key={item.timestamp}
+function Wall({ history }: { history: History }) {
+  const { profile } = useSession()
+  const [all, setAll] = useState(false)
+  const earlier = history.measurements.slice(0, -1).reverse()
+  const shown = all ? earlier : earlier.slice(0, RECENT)
+  return (
+    <section>
+      <Rule />
+      <h2 className="pt-6 text-xl">{profile.name ? `${profile.name}'s` : 'Your'} earlier check-ins</h2>
+      <ol reversed className="mt-5 grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4">
+        {shown.map((item) => {
+          const says = caption(history, item)
+          return (
+            <li key={item.timestamp}>
+              <PosterLink
                 item={item}
                 number={checkInNumber(history, item)}
-                earlierMethod={item.methodVersion !== history.currentMethodVersion}
+                label={`${mediumDate(item.timestamp)}: ${item.shoulderToWaist.toFixed(2)}, ${says}`}
               />
-            ))}
-          </ul>
-        </div>
-      </div>
+              <p aria-hidden className="mt-2 leading-snug">
+                <span className="font-semibold">{shortDate(item.timestamp)}</span>
+                <span className="block text-muted">{says}</span>
+              </p>
+            </li>
+          )
+        })}
+      </ol>
+      {shown.length < earlier.length && (
+        <Button type="button" variant="secondary" className="mt-8" onClick={() => setAll(true)}>
+          Show all {earlier.length}
+        </Button>
+      )}
     </section>
   )
 }
 
 function FirstSteps() {
   const steps = [
-    { title: 'Prop up your phone', text: 'Upright, at chest height, about 2\u00a0m away.' },
-    { title: 'Take three photos', text: 'A countdown gives you ten seconds to get into place each time.' },
-    { title: 'Get your baseline', text: 'Every later check-in is compared with this one, and only with you.' },
+    'Prop your phone upright at chest height, about 2\u00a0m away.',
+    'Take three photos. You get ten seconds to step into place for each one.',
+    'Their average is your baseline, and later check-ins are compared with it.',
   ]
   return (
-    <>
-      <ol className="max-w-lg space-y-6">
-        {steps.map((step, i) => (
-          <li key={step.title} className="flex gap-5">
-            <span className="numeral w-8 shrink-0 text-4xl leading-none font-semibold text-deep">{i + 1}</span>
-            <div>
-              <h2 className="text-lg">{step.title}</h2>
-              <p className="mt-0.5 leading-relaxed text-muted">{step.text}</p>
-            </div>
-          </li>
-        ))}
-      </ol>
-      <Link to="/check-in" viewTransition className={buttonClass('primary', 'mt-10')}>
-        Take your first check-in
-      </Link>
-      <p className="mt-4 text-sm text-faint">Photos are measured on this device and never uploaded.</p>
-    </>
+    <section className={HERO_GRID}>
+      {/* Large screens only: on a phone it would push the steps out of view. */}
+      <div className={`${HERO} hidden lg:block`}>
+        <div className="flex aspect-3/4 items-end border-2 border-dashed border-edge p-5 text-muted">Your first check-in goes here.</div>
+      </div>
+      <div className="max-w-xl">
+        <h1 className="heading">Take your first check-in</h1>
+        <ol className="mt-5 list-decimal space-y-2 pl-6 text-lg leading-relaxed marker:font-semibold">
+          {steps.map((step) => (
+            <li key={step} className="pl-1">
+              {step}
+            </li>
+          ))}
+        </ol>
+        <Link to="/check-in" className={buttonClass('primary', 'mt-7')}>
+          New check-in
+        </Link>
+        <p className="mt-4 text-sm text-muted">Photos are measured on this device and never uploaded.</p>
+      </div>
+    </section>
   )
 }
 
-function ScoreSkeleton() {
+function Loading() {
   return (
-    <div role="status">
+    <div role="status" className={HERO_GRID}>
       <span className="sr-only">Loading your latest check-in</span>
-      <Skeleton className="h-5 w-36" />
-      <Skeleton className="mt-4 h-[calc(var(--text-score)*0.8)] w-full max-w-md" />
-      <Skeleton className="mt-8 h-5 w-full max-w-lg" />
-      <Skeleton className="mt-3 h-5 w-2/3 max-w-sm" />
-      <Skeleton className="mt-10 h-11 w-40" />
+      <div className={HERO}>
+        <Skeleton className="aspect-3/4 w-full" />
+      </div>
+      <div className="max-w-xl">
+        <Skeleton className="h-11 w-4/5" />
+        <Skeleton className="mt-4 h-24 w-full" />
+      </div>
     </div>
   )
 }

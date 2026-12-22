@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { PASSWORD_RULES } from '../auth/amplify'
 import { authErrorMessage } from '../auth/errors'
+import { TEXT_LINK } from '../ui/buttonClass'
 import { Button, Field, Notice } from '../ui/kit'
 import { AuthPage } from './AuthPage'
 
@@ -47,9 +48,9 @@ export function SignUp() {
           {busy ? 'Creating account…' : 'Create account'}
         </Button>
       </form>
-      <p className="mt-6 text-sm text-muted">
+      <p className="mt-6">
         Already have an account?{' '}
-        <Link to="/signin" className="font-medium text-accent underline-offset-4 hover:underline">
+        <Link to="/signin" className={TEXT_LINK}>
           Sign in
         </Link>
       </p>

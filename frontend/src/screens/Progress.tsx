@@ -3,15 +3,15 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import type { History, HistoryItem } from '../api/client'
 import { useSession } from '../auth/sessionContext'
-import { ScanFigure } from '../figure/ScanFigure'
 import { CheckInRow } from '../history/CheckInRow'
 import { mediumDate, noiseLabel } from '../history/format'
 import { baselineOf, checkInNumber, comparable, scoreBetween } from '../history/report'
 import { TrendChart } from '../history/TrendChart'
+import { posterInput } from '../poster/design'
+import { Poster } from '../poster/Poster'
 import { ChangeGauge } from '../score/ChangeGauge'
 import { buttonClass } from '../ui/buttonClass'
 import { Rule, Skeleton } from '../ui/kit'
-import { RollingNumber } from '../ui/RollingNumber'
 import { LoadError } from './LoadError'
 
 /** Every check-in over time, with any two of them side by side. */
@@ -21,13 +21,14 @@ export function Progress() {
   return (
     <>
       <title>Progress | LiftLens</title>
-      <header className="py-10 lg:pt-14">
-        <h1 className="text-title leading-tight">Progress</h1>
-        <p className="mt-1.5 max-w-xl text-muted">
-          {history
-            ? `Measured against your own baseline. Changes inside the ${noiseLabel(history.noiseThreshold)} band are what repeat photos vary by on their own.`
-            : 'Measured against your own baseline.'}
-        </p>
+      <header className="pt-6 pb-8 sm:pt-10">
+        <h1 className="heading">Progress</h1>
+        {history && history.measurements.length > 0 && (
+          <p className="mt-3 max-w-xl leading-relaxed text-muted">
+            The light band is {noiseLabel(history.noiseThreshold)} around your baseline, about as much as repeat photos of the same body vary. A
+            check-in has to land outside it to count as a change.
+          </p>
+        )}
       </header>
 
       {error && !history ? (
@@ -44,9 +45,7 @@ export function Progress() {
           {comparable(history).length >= 2 ? (
             <Comparison history={history} />
           ) : (
-            <p className="max-w-lg leading-relaxed text-muted">
-              Your progress chart needs two check-ins that count. It appears here after your next one.
-            </p>
+            <p className="max-w-lg leading-relaxed">The chart needs two check-ins that count. It appears here after your next one.</p>
           )}
           <AllCheckIns history={history} />
         </>
@@ -55,16 +54,12 @@ export function Progress() {
   )
 }
 
-/**
- * Chart, figure and readout are one instrument: moving along the chart morphs
- * the figure, and choosing a point puts it side by side with the starting one.
- */
+/** The chart, and under it two check-ins side by side. Choosing a point on the chart changes the second one. */
 function Comparison({ history }: { history: History }) {
   const items = comparable(history)
   const baseline = items.find((m) => m.isBaseline) ?? items[0]
   const [from, setFrom] = useState<HistoryItem>(baseline)
   const [to, setTo] = useState<HistoryItem>(items[items.length - 1])
-  const [hovered, setHovered] = useState<HistoryItem | null>(null)
 
   const score = scoreBetween(history, from, to)
   const against = from === baselineOf(history, to) ? 'your baseline' : 'your previous check-in'
@@ -76,16 +71,16 @@ function Comparison({ history }: { history: History }) {
         baseline={baseline.shoulderToWaist}
         noiseThreshold={history.noiseThreshold}
         selected={to}
-        onHover={setHovered}
         onSelect={setTo}
         className="h-72 lg:h-96"
       />
 
-      <div className="mt-10 grid gap-10 lg:grid-cols-[1fr_22rem] lg:gap-16">
-        <div>
-          <h2 className="text-xl">Compare two check-ins</h2>
-          <div className="mt-5 flex flex-wrap items-end gap-3">
-            <Picker label="From" items={items} value={from} onChange={setFrom} />
+      <div className="mt-14">
+        <Rule />
+        <h2 className="pt-6 text-xl">Compare two check-ins</h2>
+        <div className="mt-5 grid gap-x-14 gap-y-8 lg:grid-cols-[30rem_1fr]">
+          <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-x-3 sm:gap-x-4">
+            <Side label="From" history={history} items={items} value={from} onChange={setFrom} />
             <button
               type="button"
               onClick={() => {
@@ -93,104 +88,80 @@ function Comparison({ history }: { history: History }) {
                 setTo(from)
               }}
               aria-label="Swap the two check-ins"
-              className={buttonClass('secondary', 'group px-3.5')}
+              className="mt-7.5 flex size-12 items-center justify-center border-2 border-ink hover:bg-paper max-sm:w-9"
             >
-              <ArrowLeftRight aria-hidden className="size-4 transition-transform duration-300 ease-settle group-hover:rotate-180" />
+              <ArrowLeftRight aria-hidden className="size-4" />
             </button>
-            <Picker label="To" items={items} value={to} onChange={setTo} />
+            <Side label="To" history={history} items={items} value={to} onChange={setTo} />
           </div>
 
-          <dl className="mt-10 flex flex-wrap items-end gap-x-14 gap-y-6">
-            <div>
-              <dt className="text-sm text-muted">{mediumDate(from.timestamp)}</dt>
-              <dd className="mt-1">
-                <RollingNumber value={from.shoulderToWaist.toFixed(2)} className="text-6xl font-semibold text-faint" />
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm text-muted">{mediumDate(to.timestamp)}</dt>
-              <dd className="mt-1">
-                <RollingNumber value={to.shoulderToWaist.toFixed(2)} className="text-6xl font-semibold text-ink" />
-              </dd>
-            </div>
-          </dl>
-
-          <div className="mt-8 min-h-44 max-w-xl">
+          <div aria-live="polite" className="max-w-xl lg:pt-7.5">
             {score ? (
-              <div key={`${from.timestamp} ${to.timestamp}`} className="animate-appear">
+              <>
                 <ChangeGauge score={score} noiseThreshold={history.noiseThreshold} from={against} />
-                <p className="mt-5 leading-relaxed text-muted">{score.explanation}</p>
-              </div>
+                <p className="mt-6 leading-relaxed">{score.explanation}</p>
+              </>
             ) : (
-              <p className="leading-relaxed text-muted">
+              <p className="leading-relaxed">
                 {from === to
                   ? 'Choose two different check-ins to compare them.'
-                  : 'LiftLens scores a check-in against your baseline and against the one before it. This pair is neither, so it shows the two readings without a verdict.'}
+                  : 'LiftLens scores a check-in against your baseline and against the one before it. This pair is neither, so there are two readings here and no verdict.'}
               </p>
             )}
           </div>
         </div>
-
-        <figure>
-          <div className="h-[26rem] lg:h-[32rem]">
-            <ScanFigure
-              ratio={(hovered ?? to).shoulderToWaist}
-              ghost={from.shoulderToWaist}
-              label={`Two bodies drawn from the scores: ${from.shoulderToWaist.toFixed(2)} as a dotted outline, ${(hovered ?? to).shoulderToWaist.toFixed(2)} filled in`}
-            />
-          </div>
-          <figcaption className="mt-3 text-center text-sm text-faint">
-            Lines: {mediumDate((hovered ?? to).timestamp)}. Dots: {mediumDate(from.timestamp)}.
-          </figcaption>
-        </figure>
       </div>
     </section>
   )
 }
 
-function Picker({
+/** One side of the comparison: which check-in, and its poster. */
+function Side({
   label,
+  history,
   items,
   value,
   onChange,
 }: {
   label: string
+  history: History
   items: HistoryItem[]
   value: HistoryItem
   onChange: (item: HistoryItem) => void
 }) {
   return (
-    <label className="block">
-      <span className="text-sm font-medium text-muted">{label}</span>
-      <select
-        value={value.timestamp}
-        onChange={(e) => onChange(items.find((i) => i.timestamp === e.target.value)!)}
-        className="mt-1.5 block min-h-11 rounded-[10px] border border-line bg-surface px-3 text-[0.9375rem] text-ink transition-colors hover:border-deep"
-      >
-        {[...items].reverse().map((item) => (
-          <option key={item.timestamp} value={item.timestamp}>
-            {mediumDate(item.timestamp)}
-            {item.isBaseline ? ' (baseline)' : ''}
-          </option>
-        ))}
-      </select>
-    </label>
+    <div className="min-w-0">
+      <label className="block">
+        <span className="text-sm font-semibold">{label}</span>
+        <select
+          value={value.timestamp}
+          onChange={(e) => onChange(items.find((i) => i.timestamp === e.target.value)!)}
+          className="mt-1.5 block h-12 w-full border border-edge bg-paper px-2 text-base hover:border-ink"
+        >
+          {[...items].reverse().map((item) => (
+            <option key={item.timestamp} value={item.timestamp}>
+              {mediumDate(item.timestamp)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <Poster
+        {...posterInput(value, checkInNumber(history, value))}
+        label={`${mediumDate(value.timestamp)}: ${value.shoulderToWaist.toFixed(2)}`}
+        className="mt-3"
+      />
+    </div>
   )
 }
 
 function AllCheckIns({ history }: { history: History }) {
   return (
-    <section className="mt-16">
+    <section className="mt-14">
       <Rule />
-      <h2 className="pt-10 text-xl">All check-ins</h2>
-      <ol reversed className="mt-3 divide-y divide-line/60">
+      <h2 className="pt-6 text-xl">All check-ins</h2>
+      <ol reversed className="mt-3 divide-y divide-line">
         {[...history.measurements].reverse().map((item) => (
-          <CheckInRow
-            key={item.timestamp}
-            item={item}
-            number={checkInNumber(history, item)}
-            earlierMethod={item.methodVersion !== history.currentMethodVersion}
-          />
+          <CheckInRow key={item.timestamp} history={history} item={item} />
         ))}
       </ol>
     </section>
@@ -200,12 +171,11 @@ function AllCheckIns({ history }: { history: History }) {
 function Empty() {
   return (
     <div className="max-w-lg">
-      <h2 className="text-xl">Nothing to compare yet</h2>
-      <p className="mt-2 leading-relaxed text-muted">
-        Your first check-in sets your baseline. From the second one on, this page shows how far you've moved from it.
+      <p className="text-lg leading-relaxed">
+        Nothing to compare yet. Your first check-in sets your baseline, and from the second one on this page shows how far you've moved from it.
       </p>
-      <Link to="/check-in" viewTransition className={buttonClass('primary', 'mt-6')}>
-        Take your first check-in
+      <Link to="/check-in" className={buttonClass('primary', 'mt-6')}>
+        New check-in
       </Link>
     </div>
   )

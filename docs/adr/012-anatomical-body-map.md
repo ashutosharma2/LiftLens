@@ -1,6 +1,6 @@
 # ADR-012: An anatomical figure for the body map, drawn from pictures
 
-- Status: Accepted
+- Status: Accepted. Since [ADR-014](014-posters-and-a-plain-app.md) the measured parts are blue instead of green, the figure no longer turns or grows by itself when a page opens, and a poster stands in for it when the pictures or WebGL aren't available
 - Date: 2026-12-13
 
 ## Scenario

@@ -2,14 +2,17 @@
 export type ButtonVariant = 'primary' | 'secondary' | 'quiet'
 
 const BASE =
-  'inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] px-5 text-[0.9375rem] font-semibold transition-[background-color,border-color,color,transform] duration-200 ease-measure active:scale-[0.97] disabled:cursor-not-allowed disabled:active:scale-100'
+  'inline-flex min-h-12 items-center justify-center gap-2 px-5 text-base font-semibold transition-colors disabled:cursor-not-allowed'
 
 const LOOK: Record<ButtonVariant, string> = {
-  primary: 'sweep bg-accent text-ground hover:bg-[#5fe3b1] disabled:bg-raised disabled:text-faint',
-  secondary: 'border border-line bg-surface text-ink hover:border-deep hover:bg-raised disabled:text-faint',
-  quiet: 'text-muted hover:bg-raised hover:text-ink',
+  primary: 'bg-ink text-paper hover:bg-[#33373a] disabled:bg-line disabled:text-muted',
+  secondary: 'border-2 border-ink text-ink hover:bg-paper disabled:border-line disabled:text-faint',
+  quiet: 'text-ink underline decoration-edge underline-offset-4 hover:decoration-ink disabled:text-faint',
 }
 
 export function buttonClass(variant: ButtonVariant = 'primary', className = ''): string {
   return `${BASE} ${LOOK[variant]} ${className}`
 }
+
+/** A link inside or beside text. */
+export const TEXT_LINK = 'font-medium text-ink underline decoration-edge underline-offset-4 hover:decoration-ink'

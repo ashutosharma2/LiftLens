@@ -128,6 +128,7 @@ My first instinct was to run the pose model in a Lambda. When I weighed it prope
 - Replaced the flat body map with a 3D anatomical figure that turns. It shows the change since the baseline, not the person's own body, and says so. Only the two measured parts are lit.
 - Kept every verdict on the server. The comparison says "no verdict" for pairs the server doesn't score.
 - Checked 14 screens at eight sizes, with the keyboard alone, with animations off and under the production security policy. A fake camera filming the 3D figure ran the whole check-in without using anyone's photo.
+- Replaced the look nine days later, because the dark dashboard with one accent colour could have belonged to any app. Each check-in is now a poster of its two measured widths, drawn to scale, and the rest of the app is plain ([ADR-014](adr/014-posters-and-a-plain-app.md)). A test holds a rise and a fall to the same layout and colours, and it caught me breaking that rule while fixing contrast.
 
 ### 15. Documented as I went
 

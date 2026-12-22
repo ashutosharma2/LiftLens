@@ -1,75 +1,40 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/inter/opsz.css';
+@import '@fontsource-variable/archivo/wdth.css';
 
 /*
- * Design tokens. The accent is kept for what was measured and for the main
- * action; everything else stays in the green-black neutrals. Amber means a
- * flagged check-in, except in the live pose guide, where amber and orange say
- * how far the arms are from the baseline pose.
+ * Design tokens (DESIGN.md, ADR-014). The page is plain: ink on grey, with
+ * paper for anything raised off it. The three print colours belong to the
+ * posters and to what a check-in's status is: blue for no clear change, red for
+ * a change in either direction, yellow for flagged.
  */
 @theme {
-  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --font-sans: 'Archivo Variable', system-ui, sans-serif;
 
-  --color-ground: #07110e;
-  --color-surface: #0c1a15;
-  --color-raised: #12251e;
-  --color-line: #1d352c;
-  --color-ink: #e9f3ee;
-  --color-muted: #9db3a9;
-  --color-faint: #73897f;
-  --color-accent: #45d6a0;
-  --color-deep: #398f70;
-  --color-flag: #e7b35a;
-  --color-error: #f28b7a;
-  /* Live pose guide: a small move away, and a bigger one. */
+  --color-ground: #dcdedb;
+  --color-paper: #eeefe9;
+  --color-ink: #121314;
+  --color-muted: #484c4b;
+  --color-faint: #5a5f5d;
+  /* Borders of things you can use, dark enough to find; and lines that only divide. */
+  --color-edge: #747a77;
+  --color-line: #b7bbb7;
+  --color-red: #f0472a;
+  --color-blue: #2546d2;
+  --color-yellow: #f6c927;
+  --color-error: #b0260f;
+
+  /* The live pose guide, over the camera picture: in place, a small move away, a bigger one. */
+  --color-ready: #45d6a0;
   --color-near: #f2c14e;
   --color-far: #f2762e;
 
-  /* Numerals big enough to read as the subject of the page. */
-  --text-score: clamp(6.5rem, 19vw, 14rem);
-  --text-title: clamp(1.75rem, 3.2vw, 2.5rem);
+  --text-title: clamp(1.75rem, 1.2rem + 2.4vw, 3rem);
 
-  --ease-measure: cubic-bezier(0.2, 0.8, 0.2, 1);
-  /* A small overshoot, like a needle settling on its reading. */
-  --ease-settle: linear(0, 0.22 8%, 0.75 22%, 1.04 34%, 1.07 40%, 1.02 54%, 0.994 68%, 1);
-
-  --animate-scan: scan 1.8s ease-in-out infinite alternate;
-  --animate-draw-x: draw-x 0.9s var(--ease-measure) both;
-  --animate-caliper: caliper 0.7s var(--ease-settle) both;
-  --animate-appear: appear 0.4s ease-out both;
   --animate-flash: flash 0.5s ease-out both;
   --animate-loading: loading 1.6s ease-in-out infinite;
-  --animate-needle: needle 1.2s var(--ease-settle) both;
-  --animate-dash: dash 1.2s linear infinite;
-  --animate-drop: drop 0.6s var(--ease-settle) both;
   /* Only keyframes named here end up in the built CSS; the countdown sets its own duration. */
   --animate-run-down: run-down 10s linear both;
 
-  @keyframes scan {
-    from {
-      top: 2%;
-    }
-    to {
-      top: 98%;
-    }
-  }
-  @keyframes draw-x {
-    from {
-      transform: scaleX(0);
-    }
-  }
-  /* Opens from the middle out to both edges, the way a width is measured. */
-  @keyframes caliper {
-    from {
-      transform: scaleX(0);
-      opacity: 0;
-    }
-  }
-  @keyframes appear {
-    from {
-      opacity: 0;
-    }
-  }
   @keyframes flash {
     from {
       opacity: 0.9;
@@ -87,40 +52,6 @@
       opacity: 1;
     }
   }
-  @keyframes needle {
-    from {
-      left: 50%;
-    }
-  }
-  @keyframes dash {
-    to {
-      stroke-dashoffset: -14;
-    }
-  }
-  @keyframes drop {
-    from {
-      transform: translateY(-1.75rem);
-      opacity: 0;
-    }
-  }
-  @keyframes draw-path {
-    from {
-      stroke-dashoffset: 1;
-    }
-  }
-  @keyframes wipe-in {
-    from {
-      clip-path: inset(0 0 100% 0);
-    }
-    to {
-      clip-path: inset(0 0 0 0);
-    }
-  }
-  @keyframes fade-out {
-    to {
-      opacity: 0;
-    }
-  }
   @keyframes run-down {
     from {
       transform: scaleX(1);
@@ -129,33 +60,22 @@
       transform: scaleX(0);
     }
   }
-  @keyframes sweep {
-    from {
-      transform: translateX(-120%);
-    }
-    to {
-      transform: translateX(120%);
-    }
-  }
 }
 
 @layer base {
   html {
-    color-scheme: dark;
-    scrollbar-color: var(--color-line) var(--color-ground);
+    color-scheme: light;
   }
 
   body {
     @apply bg-ground font-sans text-ink antialiased;
     min-height: 100dvh;
-    font-optical-sizing: auto;
-    font-feature-settings: 'cv11', 'ss03';
   }
 
   h1,
   h2,
   h3 {
-    @apply font-semibold tracking-tight text-balance;
+    @apply font-bold text-balance;
   }
 
   p {
@@ -163,59 +83,50 @@
   }
 
   ::selection {
-    background: var(--color-deep);
+    background: var(--color-yellow);
     color: var(--color-ink);
   }
 
   :focus-visible {
-    @apply outline-2 outline-offset-3 outline-accent;
+    @apply outline-3 outline-offset-2 outline-blue;
   }
 }
 
-/* Numbers that line up and don't jump while they change. */
+/* The page's heading, in the posters' wide cut of the typeface. */
+@utility heading {
+  font-size: var(--text-title);
+  font-stretch: 118%;
+  font-weight: 800;
+  line-height: 1.06;
+  letter-spacing: -0.02em;
+}
+
+/* Numbers that line up in columns. */
 @utility numeral {
   font-variant-numeric: tabular-nums;
+}
+
+/* One big reading, set like the number on a poster. */
+@utility reading {
+  font-stretch: 125%;
+  font-weight: 900;
+  line-height: 0.9;
   letter-spacing: -0.04em;
 }
 
-@utility draw-path {
-  stroke-dasharray: 1;
-  animation: draw-path 1.6s var(--ease-measure) both;
-}
-
-/* A light that runs across the main button when it's pointed at. */
-@utility sweep {
-  position: relative;
-  overflow: hidden;
-  &::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.35), transparent);
-    transform: translateX(-120%);
-    pointer-events: none;
-  }
-  @media (hover: hover) {
-    &:hover::after {
-      animation: sweep 0.7s var(--ease-measure);
-    }
-  }
-}
-
 /*
- * Moving between pages: the new one is revealed from the top down, like the
- * measuring scan. The header stays put and its marker slides to the new tab.
+ * Opening a check-in: its poster moves from the wall to its place on the report,
+ * and everything else changes at once. Nothing else moves between pages.
  */
 ::view-transition-old(root) {
-  animation: fade-out 0.16s ease-out both;
+  display: none;
 }
 ::view-transition-new(root) {
-  animation: wipe-in 0.5s var(--ease-measure) both;
+  animation: none;
 }
-::view-transition-group(nav-marker),
-::view-transition-group(score) {
-  animation-duration: 0.45s;
-  animation-timing-function: var(--ease-measure);
+::view-transition-group(poster) {
+  animation-duration: 0.35s;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 /* Off for people who ask for less motion, in the system or in Settings. */

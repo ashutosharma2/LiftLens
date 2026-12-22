@@ -5,7 +5,6 @@ import { assess, outcomeMessage, type Outcome } from '../measure/checkin'
 import { detectPerson, PERSON_VALUE, preloadModels, setMode } from '../measure/models'
 import { PHOTOS_PER_CHECKIN, type AcceptedPhoto } from '../measure/photoSet'
 import { Button, Notice } from '../ui/kit'
-import { RollingNumber } from '../ui/RollingNumber'
 
 type Step = 'loading' | 'pose' | 'measuring'
 
@@ -103,7 +102,7 @@ export function MeasureStep({
       picture={
         <Stage aspect={photo.width / photo.height} withResult>
           <PhotoView photo={photo} />
-          {state.kind === 'working' && <Scanning />}
+          {state.kind === 'working' && <div aria-hidden className="absolute inset-0 bg-black/45" />}
           {measured && <Lines outcome={measured} width={photo.width} height={photo.height} />}
         </Stage>
       }
@@ -115,21 +114,20 @@ export function MeasureStep({
 
         {measured && (
           <div className="text-center lg:text-left">
-            <p className="text-muted">
+            <p>
               Photo {photoNumber} of {PHOTOS_PER_CHECKIN}
             </p>
-            <RollingNumber
-              value={measured.measurements.shoulderToWaist.toFixed(2)}
-              className={`mt-1 text-7xl font-semibold lg:text-8xl ${uncounted ? 'text-flag' : 'text-ink'}`}
-            />
+            <p className="reading mt-3 text-7xl lg:text-8xl">
+              <span className={uncounted ? 'bg-yellow px-2' : ''}>{measured.measurements.shoulderToWaist.toFixed(2)}</span>
+            </p>
             {/* Local dev only: 3 decimals and the arm angle, for calibrating noise and pose tolerance (dev/noise.py). */}
             {import.meta.env.DEV && (
-              <p className="numeral mt-1 text-xs tracking-normal text-faint">
+              <p className="numeral mt-2 text-xs text-faint">
                 dev: {measured.measurements.shoulderToWaist.toFixed(3)}, arms {measured.measurements.armAngleDeg.toFixed(1)}°
               </p>
             )}
             {!uncounted && (
-              <p className="mt-3 leading-relaxed text-muted">
+              <p className="mt-4 leading-relaxed">
                 {photoNumber < PHOTOS_PER_CHECKIN
                   ? 'Use it, then step out of frame and come back for the next.'
                   : "Use it to see the check-in's average."}
@@ -161,44 +159,25 @@ export function MeasureStep({
   )
 }
 
-/** A line reading its way down the photo, with a trail behind it. */
-function Scanning() {
-  return (
-    <div aria-hidden className="absolute inset-0 bg-ground/45">
-      <div className="absolute inset-x-0 h-0.5 animate-scan bg-accent shadow-[0_0_18px_3px] shadow-accent/60" />
-      <div className="absolute inset-0 bg-[repeating-linear-gradient(to_bottom,transparent_0_5px,rgb(69_214_160_/_0.1)_5px_6px)]" />
-    </div>
-  )
-}
-
-/** What's happening to the photo, ticking off as it goes. */
+/** What's happening to the photo. */
 function Steps({ step }: { step: Step }) {
   const current = STEPS.findIndex((s) => s.id === step)
   return (
-    <ol className="space-y-3">
+    <ol className="space-y-2 text-lg">
       {STEPS.map((s, i) => (
-        <li
-          key={s.id}
-          className={`flex items-center gap-3.5 transition-colors duration-300 ${i === current ? 'text-ink' : i < current ? 'text-muted' : 'text-faint'}`}
-        >
-          <span aria-hidden className="relative h-0.5 w-8 overflow-hidden rounded-full bg-line">
-            <span
-              className={`absolute inset-0 origin-left bg-accent transition-transform duration-700 ease-measure ${
-                i < current ? '' : i === current ? 'scale-x-50 animate-loading' : 'scale-x-0'
-              }`}
-            />
-          </span>
+        <li key={s.id} className={i === current ? 'font-bold' : i < current ? 'text-ink' : 'text-faint'}>
           {s.label}
+          {i < current && ': done'}
         </li>
       ))}
     </ol>
   )
 }
 
-/** Calipers opening where the shoulders and waist were measured, in photo pixels. */
+/** Where the shoulders and waist were measured, in photo pixels. */
 function Lines({ outcome, width, height }: { outcome: Extract<Outcome, { kind: 'measured' }>; width: number; height: number }) {
   const m = outcome.measurements
-  const stroke = Math.max(width, height) / 240
+  const stroke = Math.max(width, height) / 200
   const rows = [
     { y: m.shoulderY, ...m.shoulderEdges },
     { y: m.waistY, ...m.waistEdges },
@@ -211,14 +190,8 @@ function Lines({ outcome, width, height }: { outcome: Extract<Outcome, { kind: '
       preserveAspectRatio="xMidYMid slice"
       className="absolute inset-0 h-full w-full drop-shadow-[0_0_4px_rgb(0_0_0_/_0.9)]"
     >
-      {rows.map(({ y, left, right }, i) => (
-        <g
-          key={y}
-          strokeWidth={stroke}
-          strokeLinecap="round"
-          className={`animate-caliper [transform-box:fill-box] [transform-origin:center] ${outcome.flagged || outcome.offPose ? 'stroke-flag' : 'stroke-accent'}`}
-          style={{ animationDelay: `${i * 220}ms` }}
-        >
+      {rows.map(({ y, left, right }) => (
+        <g key={y} strokeWidth={stroke} className={outcome.flagged || outcome.offPose ? 'stroke-yellow' : 'stroke-paper'}>
           <line x1={left} y1={y} x2={right} y2={y} />
           <line x1={left} y1={y - stroke * 5} x2={left} y2={y + stroke * 5} />
           <line x1={right} y1={y - stroke * 5} x2={right} y2={y + stroke * 5} />

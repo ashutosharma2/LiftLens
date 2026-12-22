@@ -6,8 +6,8 @@ export function Broken() {
   console.error(useRouteError())
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-4 px-6 text-center">
-      <h1 className="text-title">This page didn't load</h1>
-      <p className="max-w-sm text-muted">Reload to get the latest version. Anything you've saved is safe.</p>
+      <h1 className="heading">This page didn't load</h1>
+      <p className="max-w-sm">Reload to get the latest version. Anything you've saved is safe.</p>
       <Button type="button" onClick={() => window.location.reload()}>
         Reload
       </Button>

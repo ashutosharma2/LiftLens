@@ -106,7 +106,7 @@ flowchart TB
         Layout["AppLayout<br/>signed-in guard"]
         Pages["Overview · Progress · Report<br/>Settings"]
         CheckIn["CheckIn"]
-        MeasureS["MeasureStep<br/>scan, result, Use photo"]
+        MeasureS["MeasureStep<br/>steps, result, Use photo"]
         SaveS["SaveStep<br/>3 photos, average, Save"]
     end
 
@@ -123,12 +123,16 @@ flowchart TB
     end
 
     subgraph HistoryM["history/"]
-        Trend["trend.ts · report.ts · exportData.ts<br/>display helpers (pure)"]
+        Trend["trend.ts · report.ts · words.ts · exportData.ts<br/>display helpers (pure)"]
         Charts["TrendChart · BodyMap · CheckInRow"]
     end
 
+    subgraph PosterM["poster/"]
+        Design["design.ts<br/>what goes where on a poster (pure)"]
+        Poster["Poster · PosterLink<br/>SVG"]
+    end
+
     subgraph FigureM["figure/ · score/"]
-        Scan["ScanFigure<br/>a body drawn from the score"]
         Body["BodyFigure<br/>anatomical figure (WebGL)"]
         Gauge["ChangeGauge<br/>a change next to the noise band"]
     end
@@ -146,7 +150,9 @@ flowchart TB
     Pages --> Session
     Pages --> Trend
     Pages --> Charts
-    Pages --> Scan
+    Pages --> Poster
+    Charts --> Poster
+    Poster --> Design
     Pages --> Gauge
     Charts -- "body map" --> Body
     MeasureS -- "baseline arm angle" --> Session

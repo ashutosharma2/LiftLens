@@ -22,7 +22,7 @@ precision mediump float;
 varying vec2 at;
 uniform sampler2D body, muscles, sizes, moves, sizeMuscles;
 uniform float measured[9], picked[9], size, focus;
-uniform vec3 accent, neutral;
+uniform vec3 accent, page;
 uniform vec2 band, span;
 
 float row(vec2 p) { return (p.y - band.x) / (band.y - band.x); }
@@ -65,27 +65,27 @@ void main() {
 
   float m = dot(upper, vec3(measured[0], measured[1], measured[2])) + dot(middle, vec3(measured[3], measured[4], measured[5])) + dot(lower, vec3(measured[6], measured[7], measured[8]));
   float p = dot(upper, vec3(picked[0], picked[1], picked[2])) + dot(middle, vec3(picked[3], picked[4], picked[5])) + dot(lower, vec3(picked[6], picked[7], picked[8]));
-  vec3 grey = pow(colour.rgb / colour.a, vec3(1.7)) * vec3(.93, .98, .95);
+  vec3 grey = colour.rgb / colour.a;
   float light = dot(grey, vec3(.33));
-  vec3 lit = accent * (.05 + 1.08 * pow(light, 1.25)) + vec3(pow(light, 6.) * .22);
-  vec3 pale = neutral * (.02 + 1.22 * light);
-  vec3 others = mix(grey, lit, clamp(m, 0., 1.)) * (1. - .52 * focus);
-  gl_FragColor = vec4(mix(others, pale, clamp(p, 0., 1.)) * colour.a, colour.a);
+  vec3 lit = accent * (.25 + 1.1 * light) + vec3(pow(light, 4.) * .3);
+  vec3 dark = vec3(.03 + .42 * light);
+  vec3 others = mix(mix(grey, lit, clamp(m, 0., 1.)), page, .45 * focus);
+  gl_FragColor = vec4(mix(others, dark, clamp(p, 0., 1.)) * colour.a, colour.a);
 }`
 
 const TEXTURES = ['body', 'muscles', 'sizes', 'moves', 'sizeMuscles']
 /** The pictures with a transparent background; the others hold numbers, which must not be touched on the way in. */
 const PICTURES = new Set([0, 2])
-/** The accent before the sculpt's own light and shade are laid over it; the lit muscle comes out as the app's accent. */
-const ACCENT = [0.3, 0.92, 0.69]
-const NEUTRAL = [0.85, 0.95, 0.9]
+/** The app's blue before the sculpt's light and shade, and the page he fades into when a muscle is picked out (index.css). */
+const ACCENT = [0.13, 0.25, 0.8]
+const PAGE = [0.86, 0.87, 0.86]
 
 export interface Look {
   /** Delt size, -1 to 1 (bodyModel's deltSize). */
   size: number
   /** Strength of the accent on each muscle group, in MUSCLES order. */
   measured: Float32Array
-  /** Strength of the neutral highlight on each muscle group. */
+  /** Strength of the dark highlight on each muscle group. */
   picked: Float32Array
   /** 0 to 1: how far the rest of the body is dimmed to bring out the picked group. */
   focus: number
@@ -135,7 +135,7 @@ export function bodyRenderer(canvas: HTMLCanvasElement): ((frame: Frame, look: L
   gl.uniform2fv(uniform('band'), BAND)
   gl.uniform2fv(uniform('span'), SPAN)
   gl.uniform3fv(uniform('accent'), ACCENT)
-  gl.uniform3fv(uniform('neutral'), NEUTRAL)
+  gl.uniform3fv(uniform('page'), PAGE)
   gl.viewport(0, 0, WIDTH, HEIGHT)
   const [size, focus, measured, picked] = ['size', 'focus', 'measured', 'picked'].map(uniform)
 

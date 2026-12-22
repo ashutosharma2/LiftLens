@@ -18,7 +18,7 @@ LiftLens tracks one number: your shoulder-to-waist ratio, measured edge to edge 
 
 Each check-in takes three photos, stepping out of frame between them, and uses their average, because how you stand moves one photo's ratio by about 3% ([ADR-009](docs/adr/009-average-three-photos.md)). Your first check-in shows the ratio. Every later one shows the percent change since that first one, along with the formula, the inputs and a one-sentence explanation. A change within ±6.2% is reported as noise rather than progress; that band was calibrated from repeat photos measured by the app itself ([scoring](docs/scoring.md)), because the same model reads a photo about 4% differently on a GPU than on a CPU ([how a photo is measured](docs/how-measuring-works.md#why-the-browser-and-python-disagree)). Photos the numbers can't be trusted on, like a sideways shot or arms touching the waist, get a retake with a reason instead of a number ([ADR-008](docs/adr/008-capture-checks-and-pose-matching.md)).
 
-The overview draws a body from your score, with the shoulders as many times wider than the waist as your ratio. Each check-in has a report with a figure you can turn, showing what was measured and what wasn't ([ADR-011](docs/adr/011-pages-around-the-score.md), [ADR-012](docs/adr/012-anatomical-body-map.md)).
+Every check-in becomes a poster: your ratio in heavy digits, and the two measured widths as strips of tape drawn to scale. Its colours say whether anything changed, and a rise and a fall look the same ([ADR-014](docs/adr/014-posters-and-a-plain-app.md)). Each check-in also has a report with a figure you can turn, showing what was measured and what wasn't ([ADR-011](docs/adr/011-pages-around-the-score.md), [ADR-012](docs/adr/012-anatomical-body-map.md)).
 
 You're only ever compared with yourself. There's no "ideal body" and no comparison with other users. Running it costs $0 a month, and automatic guardrails stop the app if that ever changes.
 
@@ -101,12 +101,13 @@ The kill switch finds app resources by tag (`Project=LiftLens`, `Stack=app`), so
 | [011](docs/adr/011-pages-around-the-score.md) | One figure and one score, with a page per check-in | There is only one score, so the pages explain it instead of adding numbers around it; verdicts still come only from the server |
 | [012](docs/adr/012-anatomical-body-map.md) | An anatomical figure for the body map, drawn from pictures | A 3D engine would be a large download for one picture; the figure shows the change since the baseline, never the person's own body |
 | [013](docs/adr/013-live-pose-guide.md) | A live pose guide during the countdown, and no retakes for the arm angle | Most retakes came from the arm angle; the guide shows it in colour while there's time to fix it, and a photo that's still off is kept with its check-in unscored |
+| [014](docs/adr/014-posters-and-a-plain-app.md) | A poster for every check-in, and a plain app around it | The dark dashboard look could have belonged to any app; a poster drawn from the two measured widths can't, and it never claims more than the server's verdict |
 
 ## Repository layout
 
 | Path | Contents |
 |---|---|
-| `frontend/` | React + TypeScript + Vite app. `src/measure/` is the measurement engine and photo checks, `src/capture/` the camera and upload, `src/screens/` and `src/history/` the pages, `src/figure/` the two bodies. The look is described in [DESIGN.md](frontend/DESIGN.md) |
+| `frontend/` | React + TypeScript + Vite app. `src/measure/` is the measurement engine and photo checks, `src/capture/` the camera and upload, `src/screens/` and `src/history/` the pages, `src/poster/` the posters, `src/figure/` the anatomical figure. The look is described in [DESIGN.md](frontend/DESIGN.md) |
 | `backend/api/` | Measurements API Lambda: token check, validation, DynamoDB, scores ([contract](docs/api.md)) |
 | `backend/scoring/` | Explainable scoring (Python) |
 | `backend/kill_switch/` | Cost kill-switch Lambda |
