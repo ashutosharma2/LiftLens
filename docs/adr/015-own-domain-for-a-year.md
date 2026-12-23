@@ -41,6 +41,8 @@ Alternatives considered:
 
 ## Result
 
-Checked on 2026-12-23 with Terraform's mock provider, so without AWS: no name set, certificate only, live, name cleared, live before the certificate is issued (refused), and badly written names (refused). A plan against the real account is still to do.
+Checked on 2026-12-23 with Terraform's mock provider, so without AWS: no name set, certificate only, live, name cleared, live before the certificate is issued (refused), and badly written names (refused).
+
+Two plans against the real account on the same day matched the design. With no name set, nothing changes. With a name set, the certificate is the only thing added, and the distribution isn't touched. Nothing has been applied, so the DNS check and the live address are still untested.
 
 Still to decide is what happens near the end of the year to people who use the name and to anything saved on a phone under it. That has to be settled before photo posters ([ADR-014](014-posters-and-a-plain-app.md), step 2) are built.
