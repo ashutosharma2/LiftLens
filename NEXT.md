@@ -4,7 +4,7 @@
 Step 1 of [ADR-014](docs/adr/014-posters-and-a-plain-app.md) is built (2026-12-22): a poster for every check-in, made from its two measured widths, and a plain app around it. It has been on the live site since the same day, but the signed-in pages have only been seen on the laptop.
 
 1. Go through the live site on my iPhone: Overview, a report, Progress, and one check-in with the live guide. Take one photo with my arms off on purpose; it should show "Use photo" and save flagged with the angles in its explanation (step 3 of [ADR-013](docs/adr/013-live-pose-guide.md)).
-2. Test whether the phone keeps what a page stores: in Chrome after a week without opening LiftLens, and in LiftLens added to the home screen. Photo posters (step 2) depend on the answer.
+2. The storage test started on 2026-12-23: I signed in to LiftLens in Chrome and from the home screen. I use the phone as usual but don't open LiftLens on it until 2027-01-01, so the rest of item 1 waits until then too. If I'm still signed in, the phone kept what the page stored (the sign-in itself lasts 30 days). Photo posters (step 2) depend on the answer.
 
 After that: make `calibrate.html` print each photo's per-side numbers, then session A of the [arm-angle sweep](docs/arm-angle-sweep.md), about 18 photos at 8° to 30° in a random order.
 
