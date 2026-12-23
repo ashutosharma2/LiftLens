@@ -11,7 +11,7 @@ After that: make `calibrate.html` print each photo's per-side numbers, then sess
 Later: session B of the sweep on another day, then the fit; and step 2 of the guide (arm to waist gap, facing, framing, ghost arms).
 
 Still open from M4:
-- A readable address instead of CloudFront's random one: my own domain, free for its first year through the GitHub student pack, and given up after that so the project stays at $0. First I need to be approved for the pack. Still to decide: what happens to people's bookmarks and to posters saved on a phone when the name ends. Photo posters wait for this too, because a browser keeps stored files per address.
+- A readable address instead of CloudFront's random one: my own domain, free for its first year through the GitHub student pack, and given up after that so the project stays at $0. The Terraform is written and off by default ([ADR-015](docs/adr/015-own-domain-for-a-year.md)); next is registering the name, then the two applies. Still to decide: what happens to people's bookmarks and to posters saved on a phone when the name ends. Photo posters wait for this too, because a browser keeps stored files per address.
 - Subscribe the distribution to the flat-rate Free plan in the CloudFront console.
 - The diagrams, README status and project story. The check-in on my phone through the live site is done (2026-12-21, iPhone, Chrome); still to look at: the 3D figure on a phone.
 

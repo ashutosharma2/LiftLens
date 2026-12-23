@@ -18,7 +18,7 @@ The app only ran on my laptop. A phone can't use it over the local network, beca
 ## Action
 
 - **CloudFront's flat-rate Free plan** ([AWS](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/flat-rate-pricing-plan.html)): $0 a month, no overage charges even under attack, and a 5 GB S3 storage credit that covers the 45 MB bucket. The distribution starts on the always-free pay-as-you-go tier and is subscribed to the plan in the console, because I found no Terraform support for the subscription. The plan attaches its own AWS WAF web ACL, which Terraform ignores.
-- **The default `*.cloudfront.net` address,** with CloudFront's certificate. No domain, no certificate of my own.
+- **The default `*.cloudfront.net` address,** with CloudFront's certificate. No domain, no certificate of my own. An optional name on top of it came later ([ADR-015](015-own-domain-for-a-year.md)).
 - **A private bucket that only this distribution can read,** through an origin access control. The project rule to expire uploads after 30 days doesn't apply: the bucket holds the app itself, and expiring it would take the site down. Only unfinished uploads are cleaned up, after a day.
 - **The API behind the same address at `/api/*`,** never cached. CloudFront signs every request it forwards, and the Function URL now requires that signature (`AWS_IAM`), so direct calls are refused before the code runs. Only this distribution may invoke it.
 - **The sign-in token moves to its own header, `x-liftlens-token`,** and the app adds `x-amz-content-sha256` to every request with a body. AWS's ready-made "all viewer headers except Host" rule forwards both.

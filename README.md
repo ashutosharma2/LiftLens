@@ -102,6 +102,7 @@ The kill switch finds app resources by tag (`Project=LiftLens`, `Stack=app`), so
 | [012](docs/adr/012-anatomical-body-map.md) | An anatomical figure for the body map, drawn from pictures | A 3D engine would be a large download for one picture; the figure shows the change since the baseline, never the person's own body |
 | [013](docs/adr/013-live-pose-guide.md) | A live pose guide during the countdown, and no retakes for the arm angle | Most retakes came from the arm angle; the guide shows it in colour while there's time to fix it, and a photo that's still off is kept with its check-in unscored |
 | [014](docs/adr/014-posters-and-a-plain-app.md) | A poster for every check-in, and a plain app around it | The dark dashboard look could have belonged to any app; a poster drawn from the two measured widths can't, and it never claims more than the server's verdict |
+| [015](docs/adr/015-own-domain-for-a-year.md) | My own domain for its free first year, then back to CloudFront's address | A name people can read at $0; it's one optional setting, so letting it go doesn't touch the rest of the app |
 
 ## Repository layout
 
