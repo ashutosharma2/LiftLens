@@ -109,8 +109,35 @@ locals {
   api_domain = replace(replace(var.api_function_url, "https://", ""), "/", "")
 }
 
+# An optional name of our own, on top of the *.cloudfront.net address, which
+# always keeps working. The name's DNS is managed at its registrar, so it takes
+# two applies: the first creates this certificate, the second uses it once the
+# registrar has the record that proves the name is ours (certificate_dns_record).
+# Clearing custom_domain removes both.
+locals {
+  has_domain  = var.custom_domain != ""
+  domain_live = local.has_domain && var.custom_domain_live
+}
+
+# Proves to browsers that the site at custom_domain is ours. CloudFront reads
+# certificates only from us-east-1. Public certificates have no charge and renew
+# themselves while the DNS record stays in place.
+resource "aws_acm_certificate" "site" {
+  count = local.has_domain ? 1 : 0
+
+  region            = "us-east-1"
+  domain_name       = var.custom_domain
+  validation_method = "DNS"
+
+  # Also makes CloudFront stop using an old certificate before it's deleted.
+  lifecycle {
+    create_before_destroy = true
+  }
+}
+
 resource "aws_cloudfront_distribution" "site" {
   enabled             = true
+  aliases             = local.domain_live ? [var.custom_domain] : []
   comment             = "LiftLens web app and API"
   default_root_object = "index.html"
   is_ipv6_enabled     = true
@@ -169,15 +196,24 @@ resource "aws_cloudfront_distribution" "site" {
     }
   }
 
-  # The default *.cloudfront.net address and certificate: no domain to buy.
+  # CloudFront's own certificate until the custom domain is live. "sni-only"
+  # is the free way to serve our own; "vip" is billed monthly, so never use it.
   viewer_certificate {
-    cloudfront_default_certificate = true
+    cloudfront_default_certificate = !local.domain_live
+    acm_certificate_arn            = local.domain_live ? aws_acm_certificate.site[0].arn : null
+    ssl_support_method             = local.domain_live ? "sni-only" : null
+    minimum_protocol_version       = local.domain_live ? "TLSv1.2_2021" : null
   }
 
-  # Subscribing to the Free plan in the console attaches the AWS WAF web ACL
-  # the plan requires; Terraform leaves it alone (ADR-010).
   lifecycle {
+    # Subscribing to the Free plan in the console attaches the AWS WAF web ACL
+    # the plan requires; Terraform leaves it alone (ADR-010).
     ignore_changes = [web_acl_id]
+
+    precondition {
+      condition     = !local.domain_live || aws_acm_certificate.site[0].status == "ISSUED"
+      error_message = "The certificate for custom_domain isn't issued yet. Add certificate_dns_record at the registrar, wait until ACM shows it as issued, then apply again."
+    }
   }
 }
 

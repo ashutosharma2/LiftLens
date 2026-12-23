@@ -21,3 +21,15 @@ variable "web_client_name" {
   type        = string
   default     = "liftlens-web"
 }
+
+variable "custom_domain" {
+  description = "The app's own domain name, or empty to use only the CloudFront address."
+  type        = string
+  default     = ""
+}
+
+variable "custom_domain_live" {
+  description = "Serve the app at custom_domain. Turn on only after its certificate is issued."
+  type        = bool
+  default     = false
+}

@@ -35,4 +35,7 @@ module "web" {
 
   api_function_name = module.api.function_name
   api_function_url  = module.api.function_url
+
+  custom_domain      = var.custom_domain
+  custom_domain_live = var.custom_domain_live
 }
