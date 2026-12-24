@@ -6,7 +6,7 @@ Step 1 of [ADR-014](docs/adr/014-posters-and-a-plain-app.md) is built (2026-12-2
 1. Go through the live site on my iPhone: Overview, a report, Progress, and one check-in with the live guide. Take one photo with my arms off on purpose; it should show "Use photo" and save flagged with the angles in its explanation (step 3 of [ADR-013](docs/adr/013-live-pose-guide.md)).
 2. Test whether the phone keeps what a page stores: in Chrome after a week without opening LiftLens, and in LiftLens added to the home screen. Photo posters (step 2) depend on the answer.
 
-After that: make `calibrate.html` print each photo's per-side numbers, then session A of the [arm-angle sweep](docs/arm-angle-sweep.md), about 18 photos at 8° to 30° in a random order.
+After that, or while the storage test runs, since it needs only the phone's camera and the laptop: session A of the [arm-angle sweep](docs/arm-angle-sweep.md), about 18 photos at 8° to 30° in a random order. `calibrate.html` prints the per-side numbers it needs.
 
 Later: session B of the sweep on another day, then the fit; and step 2 of the guide (arm to waist gap, facing, framing, ghost arms).
 
