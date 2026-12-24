@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { noiseThreshold, poseTolerance } from "./calibration";
+import { noiseThreshold, perSideTable, poseTolerance } from "./calibration";
 
 // The app's own readings of the 2026-12-11 session (docs/scoring.md).
 const RATIOS = [1.591, 1.534, 1.638, 1.602, 1.687, 1.631, 1.57, 1.674, 1.714, 1.6, 1.546, 1.529];
@@ -34,5 +34,36 @@ describe("calibration recipe", () => {
   it("needs at least two readings", () => {
     expect(() => noiseThreshold([1.7])).toThrow();
     expect(() => poseTolerance([10])).toThrow();
+  });
+});
+
+describe("perSideTable", () => {
+  // Different numbers on each side, so swapping left and right can't pass.
+  const PHOTO = {
+    name: "IMG_1.jpg",
+    measurements: {
+      shoulderWidthPx: 460,
+      waistWidthPx: 290,
+      leftArmAngleDeg: 10.256,
+      rightArmAngleDeg: 12.5,
+      leftShoulderHalfPx: 235,
+      rightShoulderHalfPx: 225,
+      torsoTiltDeg: -0.754,
+    },
+  };
+
+  it("prints a heading and one tab-separated row per photo", () => {
+    const second = { ...PHOTO, name: "IMG_2.jpg" };
+    expect(perSideTable([PHOTO, second]).split("\n")).toEqual([
+      "armL\tarmR\thalfL\thalfR\twaist\ttilt\tphoto",
+      "10.26\t12.50\t235\t225\t290\t-0.75\tIMG_1.jpg",
+      "10.26\t12.50\t235\t225\t290\t-0.75\tIMG_2.jpg",
+    ]);
+  });
+
+  it("keeps enough to work out the photo's ratio again", () => {
+    const [, , halfL, halfR, waist] = perSideTable([PHOTO]).split("\n")[1].split("\t").map(Number);
+    expect([halfL, halfR, waist]).toEqual([235, 225, 290]);
+    expect((halfL + halfR) / waist).toBeCloseTo(460 / 290, 10);
   });
 });

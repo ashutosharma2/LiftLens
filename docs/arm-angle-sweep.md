@@ -33,7 +33,8 @@ The photos stay on the laptop in the gitignored fixtures folder and are never co
 ### Measuring
 
 - Through `calibrate.html` in Chrome on the laptop: the app's own code on the laptop's GPU, as for the noise band.
-- It needs to print each photo's per-side numbers (each arm's angle, the two shoulder halves and the torso's tilt) as well as the ratio. That's a small change to `frontend/src/dev/calibrate.ts`, made before session A.
+- Since 2026-12-24 it prints a row per photo with each arm's angle, the two shoulder halves, the waist width and the torso's tilt, ready to copy into the fit. The waist is there so each half can be divided by it: pixel widths change with my distance from the camera, and that share doesn't.
+- The noise threshold and pose tolerance it prints at the end mean nothing for a sweep. They're for photos taken in one pose.
 - Photos the app would retake, such as arms touching the waist, are left out, and the count is reported.
 
 ### Analysis
