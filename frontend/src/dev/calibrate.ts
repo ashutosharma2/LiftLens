@@ -1,12 +1,13 @@
 // The dev-only calibration page (calibrate.html). Runs repeat photos through
 // the app's own measuring code, exactly as a check-in does, and prints the
-// noise threshold and pose tolerance they give (docs/scoring.md). The Python
+// noise threshold and pose tolerance they give (docs/scoring.md), plus each
+// side's numbers for the arm-angle sweep (docs/arm-angle-sweep.md). The Python
 // reference measures some photos up to 8% differently, mostly because it runs
 // the model on the CPU and the app on the GPU, so thresholds come from here.
 // Photos stay in the browser.
 import "../index.css";
 import { fileToCanvas } from "../capture/photo";
-import { noiseThreshold, poseTolerance } from "../measure/calibration";
+import { noiseThreshold, perSideTable, poseTolerance, type PerSide } from "../measure/calibration";
 import { assess } from "../measure/checkin";
 import { detectPerson, PERSON_VALUE, preloadModels } from "../measure/models";
 import { PHOTOS_PER_CHECKIN } from "../measure/photoSet";
@@ -29,6 +30,7 @@ async function measure(files: File[]): Promise<string> {
   const lines: string[] = [`device: ${deviceName()}`, ""];
   const ratios: number[] = [];
   const angles: number[] = [];
+  const perSide: { name: string; measurements: PerSide }[] = [];
   for (const file of files) {
     const photo = await fileToCanvas(file);
     const person = detectPerson(models, photo);
@@ -39,6 +41,7 @@ async function measure(files: File[]): Promise<string> {
     if (outcome.kind === "measured" && !outcome.flagged) {
       ratios.push(outcome.measurements.shoulderToWaist);
       angles.push(outcome.measurements.armAngleDeg);
+      perSide.push({ name: file.name, measurements: outcome.measurements });
       lines.push(`${file.name}  ratio ${outcome.measurements.shoulderToWaist.toFixed(3)}  arms ${outcome.measurements.armAngleDeg.toFixed(1)}°`);
     } else {
       lines.push(`${file.name}  left out: ${outcome.kind === "measured" ? "flagged" : `retake (${outcome.kind})`}`);
@@ -47,6 +50,7 @@ async function measure(files: File[]): Promise<string> {
   }
 
   lines.push("", `measured ${ratios.length} of ${files.length}`);
+  if (perSide.length > 0) lines.push("", "Per side (angles and tilt in degrees, widths in pixels, tab-separated):", perSideTable(perSide), "");
   if (ratios.length < 2) return [...lines, "Need at least 2 measured photos."].join("\n");
   const noise = noiseThreshold(ratios);
   const pose = poseTolerance(angles);
