@@ -228,7 +228,7 @@ flowchart TB
     Budget --> SNS --> Kill
     Budget --> Action -- "attaches" --> Deny -- "locks" --> DeployRole
     Deny -- "locks" --> GhRole
-    Deny -. "locks" .-> GhApp
+    Deny -- "locks" --> GhApp
     GhApp -. "reads the state,<br/>saves plans" .-> State
     Flood --> SNS
     Flood --> Ops
@@ -240,14 +240,11 @@ flowchart TB
     FnUrl --> ApiFn
     ApiFn --> Table
     ApiFn -- "verifies tokens from" --> Pool
-
-    class GhApp planned
-    classDef planned stroke-dasharray: 5 5
 ```
 
 ## 6. Identity and access
 
-Who can do what. People sign in with temporary credentials only, and every service role is limited to what it needs. The deploy role is still broad (`AdministratorAccess`); narrowing it is part of M5. GitHub has its own narrow role for the site ([ADR-016](adr/016-publish-the-site-from-github.md)), and two more, not created yet, for planning and applying the app stack ([ADR-018](adr/018-apply-the-app-stack-from-github.md)).
+Who can do what. People sign in with temporary credentials only, and every service role is limited to what it needs. The deploy role is still broad (`AdministratorAccess`); narrowing it is part of M5. GitHub has its own narrow role for the site ([ADR-016](adr/016-publish-the-site-from-github.md)), and two more for planning and applying the app stack, which the first run will use ([ADR-018](adr/018-apply-the-app-stack-from-github.md)).
 
 ```mermaid
 flowchart LR
@@ -277,9 +274,6 @@ flowchart LR
     subgraph Grants["Resource permissions (no role)"]
         CFG["The app's CloudFront distribution<br/>read the site bucket, call the API"]
     end
-
-    class GhPlan,GhApply planned
-    classDef planned stroke-dasharray: 5 5
 ```
 
 ## 7. Trust boundaries

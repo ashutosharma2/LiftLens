@@ -1,12 +1,11 @@
 # Next session: one task
 
-**Next: turn on planning and applying the app stack from GitHub** ([ADR-018](docs/adr/018-apply-the-app-stack-from-github.md))
-The code is written and tested without changing AWS (2026-12-25). What's left, in this order ([steps](infra/README.md#reference-letting-github-change-the-app-stack)):
+**Next: the first run that changes the app stack from GitHub** ([ADR-018](docs/adr/018-apply-the-app-stack-from-github.md))
+The environment, the two roles and the settings are in place since 2026-12-25. The merge starts the first run, with one real change: the tidier API package.
 
-1. Create the `production-app` environment on GitHub.
-2. Plan and apply the guardrails stack: two roles, and the budget lock on both.
-3. Set the five secrets.
-4. Merge. The first run has one real change, the tidier API package. Read its plan, approve it, and read the public log as a stranger would.
+1. Read the run's summary on GitHub, then the full plan with `infra/scripts/show-plan.sh`, and compare the fingerprints.
+2. Approve `production-app`, then check the live site and read the public log as a stranger would.
+3. Then step 3 of [ADR-016](docs/adr/016-publish-the-site-from-github.md): show the plan on the pull request.
 
 Also still open: sign in on the live site once and check that my check-ins show up.
 

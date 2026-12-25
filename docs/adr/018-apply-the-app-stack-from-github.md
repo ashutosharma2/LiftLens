@@ -1,6 +1,6 @@
 # ADR-018: Plan and apply the app stack from GitHub
 
-- Status: Accepted. Written on 2026-12-25; the roles don't exist in AWS yet and it hasn't run
+- Status: Accepted. Set up in AWS and GitHub on 2026-12-25; the first run comes with the merge
 - Date: 2026-12-25
 
 ## Scenario
@@ -69,7 +69,7 @@ What gets harder: adding a permission takes a laptop step, and removing one take
 
 ## Result
 
-Checked on 2026-12-25, before anything exists in AWS:
+Checked on 2026-12-25, before anything existed in AWS:
 
 - **Permissions.** I ran real, read-only plans in sessions limited to exactly the plan role's permissions, and they worked. AWS's policy simulator gave the expected answer for all 124 checks: neither role can read check-ins, accounts or log lines, or change a permission.
 - **Plan script.** In copies of the repo against the real AWS, new API code could go on, an added permission stopped with the right laptop commands, no change ended quietly, and a failed plan kept its error private. Nothing public held the account ID, a bucket name or an address.
@@ -77,6 +77,12 @@ Checked on 2026-12-25, before anything exists in AWS:
 - **Summary script.** 50 tests, including one that plants secret values and checks they never come out.
 - **API package.** Python 3.12 and 3.14, with different file permissions, gave the same package, and the zip files were identical.
 
-Not tested yet: the real roles, the real approval and a real apply.
+Set up the same day, in the order that keeps the approval rule ahead of everything that needs it: the `production-app` environment, then the roles and the wider budget lock (4 added, 2 changed), then the five secrets. Read back afterwards:
+
+- `production-app` has the same rules as `production`: I'm the only approver, `main` only, and no way around it for administrators.
+- Each role has its own policy and nothing else, and 20 checks against the real roles gave the expected answers.
+- The budget action lists all four deploy roles and is on standby.
+
+Not tested yet: the real approval and a real apply.
 
 What the approval still has to catch: new API code runs with the API's own role, which can read and write check-ins. Neither role nor the script can tell good code from bad.

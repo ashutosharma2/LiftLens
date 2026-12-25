@@ -38,7 +38,7 @@ The email alarms publish to their own topic, `liftlens-ops-alerts`, so they can 
 
 ## Result
 
-- The guardrails stack is deployed (30 resources) and was tested end to end: a direct invoke of the kill switch, then a message through SNS that triggered it automatically.
+- The guardrails stack is deployed (34 resources) and was tested end to end: a direct invoke of the kill switch, then a message through SNS that triggered it automatically.
 - The alarms were tested on 2026-12-11. The three email alarms, forced into alarm, each sent their email. A real burst of 1,300 requests (705 ran, 595 were refused with a 429) tripped the flood alarm, which stopped the API within 2 minutes of the first request; it was restored with the steps below. Refused requests counted as throttles, not invocations, so they weren't billed.
 - The app stack can be destroyed and rebuilt without touching cost protection or user data.
 - The data stack (3 resources) and app stack (15 resources, CloudFront and the site bucket included) are deployed and smoke-tested: sign-up, email confirmation, a saved measurement and the history read back, and a full check-in on an iPhone through the live site.
