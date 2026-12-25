@@ -203,6 +203,7 @@ flowchart TB
         Action["Budget action"]
         Deny["Policy liftlens-deny-all"]
         DeployRole["Role liftlens-deploy"]
+        GhRole["Role liftlens-github-deploy"]
         Flood["Alarm liftlens-api-flood<br/>1,000 requests in 5 min"]
         Alarms["Alarms for API errors,<br/>API throttles, table throttles"]
         SNS["SNS liftlens-guardrail-alerts"]
@@ -224,6 +225,7 @@ flowchart TB
 
     Budget --> SNS --> Kill
     Budget --> Action -- "attaches" --> Deny -- "locks" --> DeployRole
+    Deny -- "locks" --> GhRole
     Flood --> SNS
     Flood --> Ops
     Alarms --> Ops
@@ -238,7 +240,7 @@ flowchart TB
 
 ## 6. Identity and access
 
-Who can do what. People sign in with temporary credentials only, and every service role is limited to what it needs. The deploy role is still broad (`AdministratorAccess`); narrowing it is part of M5.
+Who can do what. People sign in with temporary credentials only, and every service role is limited to what it needs. The deploy role is still broad (`AdministratorAccess`); narrowing it is part of M5. GitHub has its own narrow role ([ADR-016](adr/016-publish-the-site-from-github.md)); the dashed line is there until the first run uses it.
 
 ```mermaid
 flowchart LR
@@ -252,7 +254,7 @@ flowchart LR
     Admin -- "AssumeRole, 1 h" --> Deploy["liftlens-deploy<br/>(lockable by budget action)"]
     Admin -- "applies" --> GStack["guardrails stack"]
     Deploy -- "applies" --> DAStack["data + app stacks"]
-    CI["GitHub Actions<br/>no AWS access today"] -. "OIDC (M5)" .-> Deploy
+    CI["GitHub Actions<br/>approved jobs from main only"] -. "signed token, 15 min" .-> GhDeploy["liftlens-github-deploy<br/>site files + cache only"]
 
     AppUser -- "email + password (SRP)" --> Pool["Cognito"]
     Pool -- "ID token (1 h)" --> AppUser
@@ -496,7 +498,7 @@ sequenceDiagram
 
 ## 15. Deployment
 
-How changes reach AWS. Every pull request and every push to `main` runs the checks on GitHub Actions, with no AWS access. Deploys run from the owner's laptop with SSO, and every apply follows a reviewed plan. The guardrails stack is applied as the SSO admin instead, so it can still be fixed while the deploy role is locked. Plan and apply in CI come with M5.
+How changes reach AWS. Every pull request and every push to `main` runs the checks on GitHub Actions, with no AWS access. Deploys run from the owner's laptop with SSO, and every apply follows a reviewed plan. The guardrails stack is applied as the SSO admin instead, so it can still be fixed while the deploy role is locked. The dashed path is GitHub's: publishing the site after an approval is set up and waiting for its first run ([ADR-016](adr/016-publish-the-site-from-github.md)), and applying the app stack the same way comes after it.
 
 ```mermaid
 flowchart LR
@@ -514,10 +516,11 @@ flowchart LR
     Merge -- "site only" --> Site
     Site --> Smoke["Smoke test<br/>pages load, 401 without token, real sign-in"]
 
-    Merge -.-> CIPlan["terraform plan in CI"]
-    CIPlan -.-> Approve["Protected environment<br/>manual approval"]
-    Approve -. "OIDC" .-> CIApply["apply + deploy the site"]
+    Merge -.-> CIBuild["deploy-site: build<br/>tests, model check, no AWS access"]
+    CIBuild -.-> Approve["production environment<br/>owner approves"]
+    Approve -. "15 min role" .-> CIPublish["deploy-site: publish<br/>publish.sh"]
+    CIPublish -.-> CIApply["later: plan on the pull request,<br/>apply the app stack"]
 
-    class CIPlan,Approve,CIApply planned
+    class CIBuild,Approve,CIPublish,CIApply planned
     classDef planned stroke-dasharray: 5 5
 ```

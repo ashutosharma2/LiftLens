@@ -1,6 +1,6 @@
 # Runs every test and check on each pull request and on main.
 # It has no AWS credentials and read-only access to the repo, so it can't
-# change anything. Plan, apply and the frontend upload come with M4.
+# change anything. Publishing the site is in deploy-site.yml.
 name: checks
 
 on:

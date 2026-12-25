@@ -17,12 +17,12 @@ Three Terraform roots, each with its own state:
 
 | Root | Manages | Lifecycle | Applied as |
 |---|---|---|---|
-| `guardrails/` | Budget, budget action, deploy role, alert topic, kill switch, CloudWatch alarms and their email topic | Long-lived; never destroyed with the app | SSO admin (`liftlens` profile), so it stays fixable while the deploy role is locked |
+| `guardrails/` | Budget, budget action, deploy role, GitHub's role ([ADR-016](../docs/adr/016-publish-the-site-from-github.md)), alert topic, kill switch, CloudWatch alarms and their email topic | Long-lived; never destroyed with the app | SSO admin (`liftlens` profile), so it stays fixable while the deploy role is locked |
 | `data/` | Measurement table, Cognito user pool and app client | Long-lived; deletion protection on both ([ADR-006](../docs/adr/006-protected-data-stack.md)) | `liftlens-deploy` role |
 | `app/` | API Lambda, Function URL, logs and role (`modules/api`); the app's S3 bucket and CloudFront distribution (`modules/web`) | Can be destroyed and recreated freely, but once the CloudFront pricing plan is on, cancel it first and delete the web ACL it leaves behind, which is billed on its own ([ADR-010](../docs/adr/010-cloudfront-hosting.md)) | `liftlens-deploy` role, which the budget action can lock |
 
 - Every resource gets default tags `Project`, `ManagedBy` and `Stack`. Because the roots don't share state, the kill switch finds app resources by tag (`Project=LiftLens`, `Stack=app`), so it can never stop itself.
-- No AWS profile is named in the code; credentials come from the environment (`AWS_PROFILE` locally, OIDC in CI).
+- No AWS profile is named in the code; credentials come from the environment (`AWS_PROFILE` locally, a short-lived role on GitHub).
 - Provider versions are pinned exactly, and the lock files are committed.
 
 **Alarms** (`guardrails/alarms.tf`, 5 of the 10 always-free alarm metrics). Each checks a 5-minute window:
@@ -56,11 +56,29 @@ The email alarms publish to their own topic, `liftlens-ops-alerts`, so they can 
 The kill switch does two things, whichever alarm ran it: it sets the app's Lambda concurrency to 0 and disables the CloudFront distribution, so the site is offline too. The email says which alarm fired: the budget (spend over $1) or the flood alarm.
 
 1. Find the cause first: the alarm email, the API's logs, and Cost Explorer for a budget alert.
-2. If it was the budget, the budget action has also attached `liftlens-deny-all` to the deploy role. Detach it as the SSO admin: `aws iam detach-role-policy --role-name liftlens-deploy --policy-arn arn:aws:iam::<account-id>:policy/liftlens-deny-all --profile liftlens`.
+2. If it was the budget, the budget action has also attached `liftlens-deny-all` to the deploy role and to GitHub's role. Detach it as the SSO admin: `aws iam detach-role-policy --role-name liftlens-deploy --policy-arn arn:aws:iam::<account-id>:policy/liftlens-deny-all --profile liftlens`, then the same with `--role-name liftlens-github-deploy`.
 3. Rebuild the package if `backend/api/build/` is missing (`backend/api/build.sh`), then plan the app stack. The plan should show only two changes: `reserved_concurrent_executions` going from 0 to 2, and `enabled` going from false to true on the distribution. Apply it; CloudFront takes a few minutes to come back.
 4. Check: the site loads, and `curl <site_url>/api/measurements` answers 401 (`Missing sign-in token`).
 
 The real flood test was on 2026-12-11, before the distribution existed. Disabling CloudFront has only been tested with fakes so far.
+
+## Reference: letting GitHub publish the site
+
+Set up once, in this order. The approval rule comes first because GitHub creates a missing environment by itself, without one ([ADR-016](../docs/adr/016-publish-the-site-from-github.md)).
+
+1. In the repo's settings, create the environment `production`: me as the required reviewer, deployments from `main` only, and no bypass for administrators.
+2. Plan and apply the guardrails stack. It adds GitHub's sign-in provider and role, and puts the role under the budget lock.
+3. Give the workflow its settings. The logs are public, so everything that names an AWS resource is a secret:
+
+```sh
+gh variable set USER_POOL_ID --body "$(terraform -chdir=infra/data output -raw user_pool_id)"
+gh variable set USER_POOL_CLIENT_ID --body "$(terraform -chdir=infra/data output -raw web_client_id)"
+gh secret set AWS_ROLE_ARN --env production --body "$(terraform -chdir=infra/guardrails output -raw github_deploy_role_arn)"
+gh secret set SITE_BUCKET --env production --body "$(terraform -chdir=infra/app output -raw site_bucket)"
+gh secret set DISTRIBUTION_ID --env production --body "$(terraform -chdir=infra/app output -raw distribution_id)"
+```
+
+Rebuilding the app stack changes the last two, so set them again after that.
 
 ## Reference: running Terraform
 
