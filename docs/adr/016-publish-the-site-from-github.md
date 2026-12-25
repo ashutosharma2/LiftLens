@@ -1,6 +1,6 @@
 # ADR-016: Publish the site from GitHub, one step at a time
 
-- Status: Accepted. Step 1 of 3 is live since 2026-12-25
+- Status: Accepted. Steps 1 and 2 of 3 are live since 2026-12-25
 - Date: 2026-12-25
 
 ## Scenario

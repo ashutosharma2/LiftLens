@@ -1,6 +1,6 @@
 # ADR-018: Plan and apply the app stack from GitHub
 
-- Status: Accepted. Set up in AWS and GitHub on 2026-12-25; the first run comes with the merge
+- Status: Accepted. Live since 2026-12-25
 - Date: 2026-12-25
 
 ## Scenario
@@ -83,6 +83,13 @@ Set up the same day, in the order that keeps the approval rule ahead of everythi
 - Each role has its own policy and nothing else, and 20 checks against the real roles gave the expected answers.
 - The budget action lists all four deploy roles and is on standby.
 
-Not tested yet: the real approval and a real apply.
+The first run came with the merge, also on 2026-12-25, with one real change: the API package.
+
+- The plan took 45 seconds and waited for my approval. Its fingerprint was the same on GitHub and on my laptop. The apply took 54 seconds.
+- The API now runs exactly the approved package, a new plan from my laptop says "No changes", and GitHub's apply role made one change in AWS: the API's code.
+- The site and the API answered as before. A made-up token with a real key ID was refused, so the signature check works in the new package too.
+- The public log has no account ID, bucket name, role ID or address in it.
+
+Not seen in a real run yet: a stop for a permission change, a failed apply, and a change to CloudFront.
 
 What the approval still has to catch: new API code runs with the API's own role, which can read and write check-ins. Neither role nor the script can tell good code from bad.
