@@ -240,7 +240,7 @@ flowchart TB
 
 ## 6. Identity and access
 
-Who can do what. People sign in with temporary credentials only, and every service role is limited to what it needs. The deploy role is still broad (`AdministratorAccess`); narrowing it is part of M5. GitHub has its own narrow role ([ADR-016](adr/016-publish-the-site-from-github.md)); the dashed line is there until the first run uses it.
+Who can do what. People sign in with temporary credentials only, and every service role is limited to what it needs. The deploy role is still broad (`AdministratorAccess`); narrowing it is part of M5. GitHub has its own narrow role ([ADR-016](adr/016-publish-the-site-from-github.md)).
 
 ```mermaid
 flowchart LR
@@ -254,7 +254,7 @@ flowchart LR
     Admin -- "AssumeRole, 1 h" --> Deploy["liftlens-deploy<br/>(lockable by budget action)"]
     Admin -- "applies" --> GStack["guardrails stack"]
     Deploy -- "applies" --> DAStack["data + app stacks"]
-    CI["GitHub Actions<br/>approved jobs from main only"] -. "signed token, 15 min" .-> GhDeploy["liftlens-github-deploy<br/>site files + cache only"]
+    CI["GitHub Actions<br/>approved jobs from main only"] -- "signed token, 15 min" --> GhDeploy["liftlens-github-deploy<br/>site files + cache only"]
 
     AppUser -- "email + password (SRP)" --> Pool["Cognito"]
     Pool -- "ID token (1 h)" --> AppUser
@@ -498,29 +498,30 @@ sequenceDiagram
 
 ## 15. Deployment
 
-How changes reach AWS. Every pull request and every push to `main` runs the checks on GitHub Actions, with no AWS access. Deploys run from the owner's laptop with SSO, and every apply follows a reviewed plan. The guardrails stack is applied as the SSO admin instead, so it can still be fixed while the deploy role is locked. The dashed path is GitHub's: publishing the site after an approval is set up and waiting for its first run ([ADR-016](adr/016-publish-the-site-from-github.md)), and applying the app stack the same way comes after it.
+How changes reach AWS. Every pull request and every push to `main` runs the checks on GitHub Actions, with no AWS access. A merge that changes the site also starts `deploy-site`, which builds it and publishes after the owner approves ([ADR-016](adr/016-publish-the-site-from-github.md)). The API and infrastructure are still deployed from the owner's laptop with SSO, and every apply follows a reviewed plan. The guardrails stack is applied as the SSO admin instead, so it can still be fixed while the deploy roles are locked. The dashed part comes next: planning and applying the app stack from GitHub.
 
 ```mermaid
 flowchart LR
     PR["Branch + pull request"] --> Checks["GitHub Actions checks<br/>tests, lint, build, fmt, validate"]
     Checks -- "must pass" --> Merge["Owner merges to main"]
 
+    subgraph GitHub["GitHub Actions, deploy-site"]
+        CIBuild["build<br/>tests, model check, no AWS access"] --> Approve{"Owner approves<br/>production"}
+        Approve -- "15 min role" --> CIPublish["publish<br/>upload to S3, clear CloudFront's cache"]
+    end
+
     subgraph Laptop["Owner's laptop, as liftlens-deploy"]
         Build["backend/api/build.sh<br/>Linux arm64 package"] --> Plan["terraform plan"]
         Plan --> Review{"Owner reviews plan<br/>says yes"}
         Review --> Apply["terraform apply"]
-        Apply --> Site["frontend/scripts/deploy.sh<br/>build, upload to S3, clear CloudFront's cache"]
     end
 
+    Merge -- "site" --> CIBuild
     Merge -- "API or infrastructure" --> Build
-    Merge -- "site only" --> Site
-    Site --> Smoke["Smoke test<br/>pages load, 401 without token, real sign-in"]
+    CIPublish --> Smoke["Smoke test<br/>pages load, 401 without token, real sign-in"]
+    Apply --> Smoke
+    CIPublish -.-> CIApply["Next: plan on the pull request,<br/>apply the app stack after approval"]
 
-    Merge -.-> CIBuild["deploy-site: build<br/>tests, model check, no AWS access"]
-    CIBuild -.-> Approve["production environment<br/>owner approves"]
-    Approve -. "15 min role" .-> CIPublish["deploy-site: publish<br/>publish.sh"]
-    CIPublish -.-> CIApply["later: plan on the pull request,<br/>apply the app stack"]
-
-    class CIBuild,Approve,CIPublish,CIApply planned
+    class CIApply planned
     classDef planned stroke-dasharray: 5 5
 ```

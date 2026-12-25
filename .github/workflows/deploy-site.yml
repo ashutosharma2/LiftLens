@@ -71,12 +71,20 @@ jobs:
         with:
           name: site
           path: frontend/dist
+      # The sign-in step prints the role's internal ID, and these logs are
+      # public, so tell GitHub to hide it first. Stops if the secret is missing.
+      - name: Hide the role's internal ID
+        run: |
+          : "${ROLE_ID:?is not set}"
+          echo "::add-mask::$ROLE_ID"
+        env:
+          ROLE_ID: ${{ secrets.AWS_ROLE_ID }}
       - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: ap-south-1
           role-duration-seconds: 900
-          mask-aws-account-id: true # these logs are public
+          mask-aws-account-id: true
       - run: frontend/scripts/publish.sh
         env:
           SITE_BUCKET: ${{ secrets.SITE_BUCKET }}

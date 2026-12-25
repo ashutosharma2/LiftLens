@@ -1,6 +1,6 @@
 # ADR-016: Publish the site from GitHub, one step at a time
 
-- Status: Accepted. Step 1 of 3 set up on 2026-12-25, waiting for its first run
+- Status: Accepted. Step 1 of 3 is live since 2026-12-25
 - Date: 2026-12-25
 
 ## Scenario
@@ -63,6 +63,11 @@ Set up the same day, in the order the obstacles call for: the approval rule on G
 - AWS's policy simulator gave the expected answer for all 20 checks. The role can upload, delete, list and clear the cache. It can't read check-ins, users or logs, change permissions, replace the API's code, or touch another account's bucket or an untagged distribution.
 - The budget action lists both roles and is on standby.
 
-Not tested yet: the real sign-in from GitHub to AWS, the approval, and a real publish. The first merge tests all three.
+The first run came with the merge that added it, also on 2026-12-25:
+
+- The build took 25 seconds and then waited for my approval. The publish took 34 seconds, sign-in to AWS included, with no stored key.
+- All 255 files on the live site are from that run and identical to a separate build of the same commit.
+- The pages load, and the API still answers 401 without a sign-in.
+- The public log hid the account ID, the bucket and the distribution, but it showed the role's internal ID. The workflow now hides that as well; the next run will show whether it works.
 
 What the approval still has to catch: whoever controls the site's files controls the sign-in page. In step 2 the same goes for the API's code, which can read check-ins even though GitHub's role can't.

@@ -36,7 +36,7 @@
 - [ ] ADR (later): move the app into a separate member AWS account (SCPs apply there; keeps management account empty)
 - [x] ADR-002: pose extraction in browser (MediaPipe JS) vs container-image Lambda
 - [ ] Update docs/ to the serverless architecture
-- [ ] M5: publish the site from GitHub after an approval (ADR-016, step 1). Set up on 2026-12-25; still to do: the first real run
+- [x] M5: publish the site from GitHub after an approval (ADR-016, step 1). First run on 2026-12-25
 - [ ] M5: plan and apply the app stack from GitHub (ADR-016, steps 2 and 3): state in S3, apply after a merge and my approval, plan on the pull request with a role that never reads user data. GitHub's role never changes permissions, so those applies stay on my laptop. Decide two things first: how much of a plan to print, since Actions logs on a public repo are public and ARNs include the account ID, and the cost of the state bucket, since S3 has no permanent free tier on this account
 - [ ] M5: replace the AdministratorAccess permission set with a custom least-privilege set built from the actions Terraform actually used (CloudTrail)
 - [ ] Find end-sem exam dates and shift milestones
