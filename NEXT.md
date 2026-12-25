@@ -1,11 +1,11 @@
 # Next session: one task
 
-**Next: GitHub plans and applies the app stack** ([ADR-016](docs/adr/016-publish-the-site-from-github.md), second half of step 2)
-Publishing the site from GitHub works, and the app stack's state is in S3 ([ADR-017](docs/adr/017-app-state-in-s3.md)), both since 2026-12-25. What to build:
+**Next: the first run that changes the app stack from GitHub** ([ADR-018](docs/adr/018-apply-the-app-stack-from-github.md))
+The environment, the two roles and the settings are in place since 2026-12-25. The merge starts the first run, with one real change: the tidier API package.
 
-1. After a merge that changes the app stack, GitHub plans it. The public log names the resources and settings that change, never their values; the full plan goes to the private state bucket.
-2. If the plan changes permissions, the run stops. I apply those from my laptop, then re-run it.
-3. I read the plan and approve; GitHub applies exactly that plan.
+1. Read the run's summary on GitHub, then the full plan with `infra/scripts/show-plan.sh`, and compare the fingerprints.
+2. Approve `production-app`, then check the live site and read the public log as a stranger would.
+3. Then step 3 of [ADR-016](docs/adr/016-publish-the-site-from-github.md): show the plan on the pull request.
 
 Also still open: sign in on the live site once and check that my check-ins show up.
 

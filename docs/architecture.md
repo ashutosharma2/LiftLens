@@ -204,6 +204,7 @@ flowchart TB
         Deny["Policy liftlens-deny-all"]
         DeployRole["Role liftlens-deploy"]
         GhRole["Role liftlens-github-deploy"]
+        GhApp["Roles liftlens-github-plan<br/>and liftlens-github-apply"]
         Flood["Alarm liftlens-api-flood<br/>1,000 requests in 5 min"]
         Alarms["Alarms for API errors,<br/>API throttles, table throttles"]
         SNS["SNS liftlens-guardrail-alerts"]
@@ -227,6 +228,8 @@ flowchart TB
     Budget --> SNS --> Kill
     Budget --> Action -- "attaches" --> Deny -- "locks" --> DeployRole
     Deny -- "locks" --> GhRole
+    Deny -- "locks" --> GhApp
+    GhApp -. "reads the state,<br/>saves plans" .-> State
     Flood --> SNS
     Flood --> Ops
     Alarms --> Ops
@@ -241,7 +244,7 @@ flowchart TB
 
 ## 6. Identity and access
 
-Who can do what. People sign in with temporary credentials only, and every service role is limited to what it needs. The deploy role is still broad (`AdministratorAccess`); narrowing it is part of M5. GitHub has its own narrow role ([ADR-016](adr/016-publish-the-site-from-github.md)).
+Who can do what. People sign in with temporary credentials only, and every service role is limited to what it needs. The deploy role is still broad (`AdministratorAccess`); narrowing it is part of M5. GitHub has its own narrow role for the site ([ADR-016](adr/016-publish-the-site-from-github.md)), and two more for planning and applying the app stack, which the first run will use ([ADR-018](adr/018-apply-the-app-stack-from-github.md)).
 
 ```mermaid
 flowchart LR
@@ -255,7 +258,9 @@ flowchart LR
     Admin -- "AssumeRole, 1 h" --> Deploy["liftlens-deploy<br/>(lockable by budget action)"]
     Admin -- "applies" --> GStack["guardrails stack"]
     Deploy -- "applies" --> DAStack["data + app stacks"]
-    CI["GitHub Actions<br/>approved jobs from main only"] -- "signed token, 15 min" --> GhDeploy["liftlens-github-deploy<br/>site files + cache only"]
+    CI["GitHub Actions<br/>jobs from main only"] -- "approved, 15 min" --> GhDeploy["liftlens-github-deploy<br/>site files + cache only"]
+    CI -. "from main, before approval" .-> GhPlan["liftlens-github-plan<br/>reads the app's settings"]
+    CI -. "approved plan, 30 min" .-> GhApply["liftlens-github-apply<br/>changes settings, never permissions"]
 
     AppUser -- "email + password (SRP)" --> Pool["Cognito"]
     Pool -- "ID token (1 h)" --> AppUser
@@ -263,7 +268,7 @@ flowchart LR
     subgraph Roles["Service roles (least privilege)"]
         ApiR["liftlens-api-role<br/>PutItem + Query on one table, own logs"]
         KillR["liftlens-kill-switch<br/>tag search, concurrency on Stack=app,<br/>CloudFront update on Stack=app, own logs"]
-        BudgetR["liftlens-budget-action<br/>attach/detach deny-all on the two deploy roles only"]
+        BudgetR["liftlens-budget-action<br/>attach/detach deny-all on the deploy roles only"]
     end
 
     subgraph Grants["Resource permissions (no role)"]
@@ -481,7 +486,7 @@ sequenceDiagram
     participant T as Tagging API
     participant L as App Lambdas
     participant CF as App CloudFront
-    participant D as liftlens-deploy role
+    participant D as The deploy roles
 
     Note over B: actual spend > $1 (hours of billing lag)
     B->>E: alert email
@@ -499,7 +504,7 @@ sequenceDiagram
 
 ## 15. Deployment
 
-How changes reach AWS. Every pull request and every push to `main` runs the checks on GitHub Actions, with no AWS access. A merge that changes the site also starts `deploy-site`, which builds it and publishes after the owner approves ([ADR-016](adr/016-publish-the-site-from-github.md)). The API and infrastructure are still deployed from the owner's laptop with SSO, and every apply follows a reviewed plan. The guardrails stack is applied as the SSO admin instead, so it can still be fixed while the deploy roles are locked. The dashed part comes next: planning and applying the app stack from GitHub.
+How changes reach AWS. Every pull request and every push to `main` runs the checks on GitHub Actions, with no AWS access. A merge that changes the site also starts `deploy-site`, which builds it and publishes after the owner approves ([ADR-016](adr/016-publish-the-site-from-github.md)). The API and infrastructure are still deployed from the owner's laptop with SSO, and every apply follows a reviewed plan. The guardrails stack is applied as the SSO admin instead, so it can still be fixed while the deploy roles are locked. The dashed part is written but not running yet: `deploy-app` plans the app stack, stops if a permission would change, and applies the plan the owner approves ([ADR-018](adr/018-apply-the-app-stack-from-github.md)).
 
 ```mermaid
 flowchart LR
@@ -521,8 +526,17 @@ flowchart LR
     Merge -- "API or infrastructure" --> Build
     CIPublish --> Smoke["Smoke test<br/>pages load, 401 without token, real sign-in"]
     Apply --> Smoke
-    CIPublish -.-> CIApply["Next: plan on the pull request,<br/>apply the app stack after approval"]
 
-    class CIApply planned
+    subgraph App["GitHub Actions, deploy-app"]
+        AppPlan["test, build, plan<br/>log names only what changes"] -.-> Gate{"Permissions, new or<br/>deleted resources?"}
+        Gate -. "no" .-> AppApprove{"Owner reads the plan,<br/>approves production-app"}
+        AppApprove -. "30 min role" .-> AppApply["apply that exact plan"]
+    end
+
+    Merge -. "API or app settings" .-> AppPlan
+    Gate -. "yes: stop" .-> Build
+    AppApply -.-> Smoke
+
+    class AppPlan,Gate,AppApprove,AppApply planned
     classDef planned stroke-dasharray: 5 5
 ```

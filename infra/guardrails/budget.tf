@@ -19,8 +19,18 @@ resource "aws_budgets_budget" "guardrail" {
   depends_on = [aws_sns_topic_policy.guardrail]
 }
 
-# At 100% of actual spend, attach the deny-all policy to both deploy roles:
-# the one I use and the one GitHub uses.
+# Every role that can deploy: the one I use and the three GitHub uses. A role
+# that isn't on this list gets around the $1 limit.
+locals {
+  deploy_roles = [
+    aws_iam_role.deploy,
+    aws_iam_role.github_deploy,
+    aws_iam_role.github_plan,
+    aws_iam_role.github_apply,
+  ]
+}
+
+# At 100% of actual spend, attach the deny-all policy to all of them.
 resource "aws_budgets_budget_action" "lock_deploy_role" {
   budget_name        = aws_budgets_budget.guardrail.name
   action_type        = "APPLY_IAM_POLICY"
@@ -36,7 +46,7 @@ resource "aws_budgets_budget_action" "lock_deploy_role" {
   definition {
     iam_action_definition {
       policy_arn = aws_iam_policy.deny_all.arn
-      roles      = [aws_iam_role.deploy.name, aws_iam_role.github_deploy.name]
+      roles      = local.deploy_roles[*].name
     }
   }
 
@@ -73,7 +83,7 @@ resource "aws_iam_role_policy" "budget_action" {
     Statement = [{
       Effect   = "Allow"
       Action   = ["iam:AttachRolePolicy", "iam:DetachRolePolicy"]
-      Resource = [aws_iam_role.deploy.arn, aws_iam_role.github_deploy.arn]
+      Resource = local.deploy_roles[*].arn
       Condition = {
         ArnEquals = { "iam:PolicyARN" = aws_iam_policy.deny_all.arn }
       }

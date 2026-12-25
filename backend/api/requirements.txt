@@ -1,3 +1,6 @@
 # Bundled into the Lambda package. boto3 is provided by the Lambda runtime.
 PyJWT==2.15.1
 cryptography==50.0.2
+# cryptography needs these two. Pinned so that every build is the same.
+cffi==2.1.1
+pycparser==3.12

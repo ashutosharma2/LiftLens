@@ -8,6 +8,16 @@ output "github_deploy_role_arn" {
   value       = aws_iam_role.github_deploy.arn
 }
 
+output "github_plan_role_arn" {
+  description = "Role GitHub Actions plans the app stack with. Goes in the repo's PLAN_ROLE_ARN secret."
+  value       = aws_iam_role.github_plan.arn
+}
+
+output "github_apply_role_arn" {
+  description = "Role GitHub Actions applies an approved plan with. Goes in the AWS_ROLE_ARN secret of the production-app environment."
+  value       = aws_iam_role.github_apply.arn
+}
+
 output "guardrail_topic_arn" {
   description = "SNS topic the budget publishes to."
   value       = aws_sns_topic.guardrail.arn

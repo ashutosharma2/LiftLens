@@ -25,7 +25,7 @@ resource "aws_iam_role_policy_attachment" "deploy_admin" {
   policy_arn = "arn:aws:iam::aws:policy/AdministratorAccess"
 }
 
-# Attached to both deploy roles by the budget action. An explicit deny
+# Attached to every deploy role by the budget action. An explicit deny
 # overrides every allow, so they can do nothing until it is detached.
 resource "aws_iam_policy" "deny_all" {
   name        = "liftlens-deny-all"

@@ -78,7 +78,7 @@ flowchart LR
     Kill --> StopL["App Lambdas:<br/>concurrency 0"]
     Kill --> StopCF["App CloudFront:<br/>disabled"]
     Budget --> Action["Budget action"]
-    Action --> Deny["Attach deny-all to<br/>liftlens-deploy role"]
+    Action --> Deny["Attach deny-all to<br/>every deploy role"]
     Flood["≥ 1,000 API requests<br/>in 5 minutes"] --> FloodAlarm["Flood alarm"]
     FloodAlarm --> SNS
     FloodAlarm --> Email
@@ -106,6 +106,7 @@ The kill switch finds app resources by tag (`Project=LiftLens`, `Stack=app`), so
 | [014](docs/adr/014-posters-and-a-plain-app.md) | A poster for every check-in, and a plain app around it | The dark dashboard look could have belonged to any app; a poster drawn from the two measured widths can't, and it never claims more than the server's verdict |
 | [016](docs/adr/016-publish-the-site-from-github.md) | Publish the site from GitHub after an approval | No stored AWS keys, a role that can only replace the site's files, and the same $1 lock as the laptop's role |
 | [017](docs/adr/017-app-state-in-s3.md) | Keep the app stack's Terraform state in S3 | GitHub needs it to plan the app stack, and it can't be public |
+| [018](docs/adr/018-apply-the-app-stack-from-github.md) | Plan and apply the app stack from GitHub, except permissions | The public log only names what changes, I approve one exact plan, and GitHub can't give itself more access |
 
 ## Repository layout
 
@@ -120,9 +121,10 @@ The kill switch finds app resources by tag (`Project=LiftLens`, `Stack=app`), so
 | `infra/app/` | Terraform: API Lambda, site bucket and CloudFront (deployed) |
 | `infra/modules/api/` | The API Lambda module used by `infra/app/` |
 | `infra/modules/web/` | The site module: private S3 bucket, CloudFront distribution and its route function, and the access controls that let only CloudFront reach the bucket and the API |
+| `infra/scripts/` | What GitHub runs to plan and apply the app stack, and `show-plan.sh` to read a plan before approving it |
 | `dev/` | Python prototype, the reference-number export for the parity tests, and the calibration scripts (`noise.py`, `compare_waist_rows.py`). Thresholds are calibrated in the app itself, at `localhost:5173/calibrate.html` under `npm run dev`, which also prints each side's numbers for the arm-angle sweep |
 | `docs/` | [Project story](docs/project-story.md), [how a photo is measured](docs/how-measuring-works.md), [pose model review](docs/pose-model-review.md), [arm-angle sweep plan](docs/arm-angle-sweep.md), [ADRs](docs/adr/), [system design](docs/system-design.md) (requirements, capacity, failure modes, threats), [architecture diagrams](docs/architecture.md), [API contract](docs/api.md) and [scoring](docs/scoring.md). The other files there describe the original FastAPI design and are marked superseded |
-| `.github/` | The checks and deploy-site workflows, and the pull request template |
+| `.github/` | The checks, deploy-site and deploy-app workflows, and the pull request template |
 
 ## Running locally
 
@@ -137,6 +139,7 @@ You need Node 26, Python 3.13 and Terraform 1.16, the same versions the checks u
 # Python: scoring, API and kill switch
 python3 -m venv backend/.venv && backend/.venv/bin/pip install pytest boto3 -r backend/api/requirements.txt
 for d in scoring api kill_switch; do (cd backend/$d && ../.venv/bin/python -m pytest); done
+(cd infra/scripts && ../../backend/.venv/bin/python -m pytest)
 ```
 
 To look around without an account, run `npm run dev` in `frontend/` and open `/preview.html`: the real screens with sample check-ins.
