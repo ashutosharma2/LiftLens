@@ -1,11 +1,12 @@
 # Next session: one task
 
 **In progress: publish the site from GitHub** ([ADR-016](docs/adr/016-publish-the-site-from-github.md), step 1 of 3)
-The approval rule, GitHub's role in AWS and the repo's settings are in place (2026-12-25). What's left:
+GitHub published the site for the first time on 2026-12-25, and every file matches a separate build. What's left:
 
-1. Merge the pull request. That starts the first run.
-2. Approve it on GitHub, under Actions.
-3. Check that the site on CloudFront is the one GitHub published, and that it still signs in.
+1. Sign in on the live site and check that my check-ins show up.
+2. After the next run, check that its log hides the role's internal ID.
+
+Then step 2: Terraform's state in S3, and applying the app stack from GitHub after a merge. First decide how much of a plan the public logs may show.
 
 **The new look on my phone, and a storage test for photo posters**
 Step 1 of [ADR-014](docs/adr/014-posters-and-a-plain-app.md) is built (2026-12-22): a poster for every check-in, made from its two measured widths, and a plain app around it. It has been on the live site since the same day, but the signed-in pages have only been seen on the laptop.

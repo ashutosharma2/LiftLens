@@ -74,11 +74,12 @@ Set up once, in this order. The approval rule comes first because GitHub creates
 gh variable set USER_POOL_ID --body "$(terraform -chdir=infra/data output -raw user_pool_id)"
 gh variable set USER_POOL_CLIENT_ID --body "$(terraform -chdir=infra/data output -raw web_client_id)"
 gh secret set AWS_ROLE_ARN --env production --body "$(terraform -chdir=infra/guardrails output -raw github_deploy_role_arn)"
+gh secret set AWS_ROLE_ID --env production --body "$(aws iam get-role --role-name liftlens-github-deploy --query Role.RoleId --output text --profile liftlens)"
 gh secret set SITE_BUCKET --env production --body "$(terraform -chdir=infra/app output -raw site_bucket)"
 gh secret set DISTRIBUTION_ID --env production --body "$(terraform -chdir=infra/app output -raw distribution_id)"
 ```
 
-Rebuilding the app stack changes the last two, so set them again after that.
+Rebuilding the app stack changes the last two, so set them again after that. Recreating the role changes `AWS_ROLE_ID`, the internal ID that the workflow hides from its log.
 
 ## Reference: running Terraform
 
