@@ -3,6 +3,11 @@ output "deploy_role_arn" {
   value       = aws_iam_role.deploy.arn
 }
 
+output "github_deploy_role_arn" {
+  description = "Role GitHub Actions publishes the site with. Goes in the repo's AWS_ROLE_ARN secret."
+  value       = aws_iam_role.github_deploy.arn
+}
+
 output "guardrail_topic_arn" {
   description = "SNS topic the budget publishes to."
   value       = aws_sns_topic.guardrail.arn

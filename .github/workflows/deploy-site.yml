@@ -1,0 +1,83 @@
+# Publishes the site after a merge that changes it, once I approve (ADR-016).
+# Two jobs on purpose: the build runs hundreds of npm packages and gets no AWS
+# access, and the job with AWS access runs only the upload script and pinned
+# actions from GitHub and AWS.
+name: deploy-site
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "frontend/**"
+      - "!frontend/**.md"
+      - ".github/workflows/deploy-site.yml"
+  workflow_dispatch:
+
+permissions: {}
+
+# One release at a time. A newer merge replaces a run still waiting for
+# approval, so an old build can't be approved over a new one.
+concurrency:
+  group: deploy-site
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No package cache here: what gets published is built from scratch.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+      - run: npm ci
+      - run: npm test
+      - run: scripts/fetch-model.sh
+      # Both IDs end up in the public site anyway, so they're plain variables.
+      - run: npm run build
+        env:
+          VITE_USER_POOL_ID: ${{ vars.USER_POOL_ID }}
+          VITE_USER_POOL_CLIENT_ID: ${{ vars.USER_POOL_CLIENT_ID }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site
+          path: frontend/dist
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Waits here for my approval. AWS only accepts jobs from this environment.
+    environment: production
+    permissions:
+      contents: read
+      id-token: write # ask GitHub for the signed token AWS checks
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: frontend/dist
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ap-south-1
+          role-duration-seconds: 900
+          mask-aws-account-id: true # these logs are public
+      - run: frontend/scripts/publish.sh
+        env:
+          SITE_BUCKET: ${{ secrets.SITE_BUCKET }}
+          DISTRIBUTION_ID: ${{ secrets.DISTRIBUTION_ID }}

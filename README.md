@@ -33,7 +33,7 @@ You're only ever compared with yourself. There's no "ideal body" and no comparis
 | M2 Auth, API, data | ✅ | Cognito sign-up, DynamoDB, measurements API live and smoke-tested |
 | M3 Frontend | ✅ | Sign-in, guided capture with a live pose guide, measuring on the device, save, history with trend; photo checks, three-photo check-ins and a noise band calibrated on fresh photos; a poster for every check-in |
 | M4 Deploy | ⏳ | Live on CloudFront: the app from a private S3 bucket, the API behind `/api/*` and closed to everything else, a Content Security Policy. A full check-in worked on an iPhone in Chrome on 2026-12-21. Left: the Free plan subscription, a readable address, and a look at the posters and the figure on a phone |
-| M5 CI/CD | ⏳ | Tests and checks run on every pull request; plan and apply through OIDC are still to come |
+| M5 CI/CD | ⏳ | Tests and checks run on every pull request. Publishing the site from GitHub after an approval is written but not switched on; plan and apply come after it |
 | M6 Portfolio finish | | Screenshots, cost write-up |
 
 ## Architecture
@@ -104,6 +104,7 @@ The kill switch finds app resources by tag (`Project=LiftLens`, `Stack=app`), so
 | [012](docs/adr/012-anatomical-body-map.md) | An anatomical figure for the body map, drawn from pictures | A 3D engine would be a large download for one picture; the figure shows the change since the baseline, never the person's own body |
 | [013](docs/adr/013-live-pose-guide.md) | A live pose guide during the countdown, and no retakes for the arm angle | Most retakes came from the arm angle; the guide shows it in colour while there's time to fix it, and a photo that's still off is kept with its check-in unscored |
 | [014](docs/adr/014-posters-and-a-plain-app.md) | A poster for every check-in, and a plain app around it | The dark dashboard look could have belonged to any app; a poster drawn from the two measured widths can't, and it never claims more than the server's verdict |
+| [016](docs/adr/016-publish-the-site-from-github.md) | Publish the site from GitHub after an approval | No stored AWS keys, a role that can only replace the site's files, and the same $1 lock as the laptop's role |
 
 ## Repository layout
 
@@ -120,7 +121,7 @@ The kill switch finds app resources by tag (`Project=LiftLens`, `Stack=app`), so
 | `infra/modules/web/` | The site module: private S3 bucket, CloudFront distribution and its route function, and the access controls that let only CloudFront reach the bucket and the API |
 | `dev/` | Python prototype, the reference-number export for the parity tests, and the calibration scripts (`noise.py`, `compare_waist_rows.py`). Thresholds are calibrated in the app itself, at `localhost:5173/calibrate.html` under `npm run dev`, which also prints each side's numbers for the arm-angle sweep |
 | `docs/` | [Project story](docs/project-story.md), [how a photo is measured](docs/how-measuring-works.md), [pose model review](docs/pose-model-review.md), [arm-angle sweep plan](docs/arm-angle-sweep.md), [ADRs](docs/adr/), [system design](docs/system-design.md) (requirements, capacity, failure modes, threats), [architecture diagrams](docs/architecture.md), [API contract](docs/api.md) and [scoring](docs/scoring.md). The other files there describe the original FastAPI design and are marked superseded |
-| `.github/` | The checks workflow and the pull request template |
+| `.github/` | The checks and deploy-site workflows, and the pull request template |
 
 ## Running locally
 
@@ -145,10 +146,10 @@ The same checks run on GitHub Actions for every pull request and every push to `
 
 **The app**
 
-Measuring needs MediaPipe's pose model, which isn't kept in this repo. Download it once (5.8 MB):
+Measuring needs MediaPipe's pose model, which isn't kept in this repo. Download it once (5.8 MB); the script also checks that it's the exact file LiftLens was calibrated with:
 
 ```sh
-curl -fo dev/pose_landmarker_lite.task https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task
+frontend/scripts/fetch-model.sh
 ```
 
 The app signs in against the deployed user pool, and the dev server forwards `/api/*` to the deployed API. Once the data and app stacks exist (see Deploying), write the settings it needs into the gitignored `frontend/.env.local`, then start it:
@@ -162,7 +163,7 @@ AWS_PROFILE=liftlens-deploy frontend/scripts/write-env.sh
 
 ## Deploying
 
-Infrastructure is deployed with Terraform from your machine. You sign in through AWS IAM Identity Center, so there are no access keys. Every apply uses a saved plan that has been reviewed first, and nothing deploys from CI yet.
+Infrastructure is deployed with Terraform from your machine. You sign in through AWS IAM Identity Center, so there are no access keys. Every apply uses a saved plan that has been reviewed first. Publishing the site from GitHub is written but not switched on yet ([ADR-016](docs/adr/016-publish-the-site-from-github.md)).
 
 Two AWS CLI profiles are used:
 
@@ -199,7 +200,7 @@ AWS_PROFILE=liftlens-deploy terraform -chdir=infra/app plan -out=app.tfplan
 AWS_PROFILE=liftlens-deploy terraform -chdir=infra/app apply app.tfplan
 ```
 
-Then build the site and publish it to the bucket behind CloudFront. The deploy script stops if the pose model isn't in `dev/` (the download is under [Running locally](#running-locally)):
+Then build the site and publish it to the bucket behind CloudFront. The deploy script downloads the pose model if it's missing, and stops if the build is incomplete:
 
 ```sh
 AWS_PROFILE=liftlens-deploy frontend/scripts/write-env.sh
