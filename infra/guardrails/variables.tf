@@ -9,6 +9,11 @@ variable "alert_email" {
   type        = string
 }
 
+variable "everyday_user" {
+  description = "IAM Identity Center username that signs in every day, read-only (ADR-020). Set in terraform.tfvars (gitignored)."
+  type        = string
+}
+
 variable "budget_limit_usd" {
   description = "Monthly spend (USD) at which the kill switch fires and the deploy role is locked."
   type        = number

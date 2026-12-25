@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Shows the full plan of a GitHub run, to read before approving it (ADR-018).
 # GitHub's page gives the run's name and the plan's fingerprint.
-# Usage, from the laptop: AWS_PROFILE=liftlens-deploy infra/scripts/show-plan.sh <run>
+# Usage, from the laptop: AWS_PROFILE=liftlens infra/scripts/show-plan.sh <run>
 set -euo pipefail
 
 name="${1:?usage: infra/scripts/show-plan.sh <run>, for example 51804329840-1}"

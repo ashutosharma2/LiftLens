@@ -19,7 +19,8 @@ resource "aws_iam_role" "deploy" {
   })
 }
 
-# Broad for now; replaced with a least-privilege policy in M5 (see BACKLOG.md).
+# Full access on purpose: it creates, repairs and changes permissions, which
+# GitHub's roles can't. Only the admin sign-in can switch into it (ADR-020).
 resource "aws_iam_role_policy_attachment" "deploy_admin" {
   role       = aws_iam_role.deploy.name
   policy_arn = "arn:aws:iam::aws:policy/AdministratorAccess"
