@@ -19,7 +19,7 @@ Three Terraform roots, each with its own state:
 |---|---|---|---|
 | `guardrails/` | Budget, budget action, deploy role, alert topic, kill switch, CloudWatch alarms and their email topic | Long-lived; never destroyed with the app | SSO admin (`liftlens` profile), so it stays fixable while the deploy role is locked |
 | `data/` | Measurement table, Cognito user pool and app client | Long-lived; deletion protection on both ([ADR-006](../docs/adr/006-protected-data-stack.md)) | `liftlens-deploy` role |
-| `app/` | API Lambda, Function URL, logs and role (`modules/api`); the app's S3 bucket and CloudFront distribution (`modules/web`) | Can be destroyed and recreated freely, but cancel the CloudFront pricing plan first ([ADR-010](../docs/adr/010-cloudfront-hosting.md)) | `liftlens-deploy` role, which the budget action can lock |
+| `app/` | API Lambda, Function URL, logs and role (`modules/api`); the app's S3 bucket and CloudFront distribution (`modules/web`) | Can be destroyed and recreated freely, but once the CloudFront pricing plan is on, cancel it first and delete the web ACL it leaves behind, which is billed on its own ([ADR-010](../docs/adr/010-cloudfront-hosting.md)) | `liftlens-deploy` role, which the budget action can lock |
 
 - Every resource gets default tags `Project`, `ManagedBy` and `Stack`. Because the roots don't share state, the kill switch finds app resources by tag (`Project=LiftLens`, `Stack=app`), so it can never stop itself.
 - No AWS profile is named in the code; credentials come from the environment (`AWS_PROFILE` locally, OIDC in CI).

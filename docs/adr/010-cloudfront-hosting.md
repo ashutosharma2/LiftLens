@@ -44,4 +44,4 @@ Alternatives considered:
 - The API's address answers only CloudFront. Strangers are refused before any code runs.
 - Local development forwards `/api/*` through CloudFront as well, so it exercises the same path as production.
 - In a production build under the policy, a request to Google's logging address and an injected inline script were both refused. Sign-in, WebAssembly, the fonts and the 3D figure all worked with no violations, and measuring two photos gave the same 1.591 and 1.534 as before.
-- A distribution on a pricing plan can't be deleted until the plan is cancelled, so a full `terraform destroy` of the app stack now needs that one manual step first.
+- A distribution on a pricing plan can't be deleted until the plan is cancelled, so a full `terraform destroy` of the app stack now needs that one manual step first. Cancelling also moves the web ACL the plan attached to [normal pricing](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/flat-rate-pricing-plan.html), and Terraform doesn't manage it, so it has to be deleted by hand or it will be billed every month.
