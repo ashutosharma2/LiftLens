@@ -32,7 +32,12 @@ for file in "$here"/*.py "$here/../scoring/score.py"; do
   esac
 done
 
-# Drop caches so the zip (and its hash) only changes when the code does.
+# Drop whatever depends on the machine that built it, so the zip (and its hash)
+# only changes when the code does: caches, helper commands that name this
+# machine's Python, and pip's lists of what it installed.
 find "$out" -name "__pycache__" -type d -prune -exec rm -rf {} +
+rm -rf "$out/bin" "$out"/*.dist-info/RECORD
 
-echo "Built $out"
+# The same code gives the same fingerprint on a laptop and on GitHub.
+fingerprint="$(cd "$out" && find . -type f | LC_ALL=C sort | xargs shasum -a 256 | shasum -a 256)"
+echo "Built the API package, fingerprint ${fingerprint%% *}"

@@ -7,6 +7,8 @@ data "archive_file" "package" {
   type        = "zip"
   source_dir  = var.package_dir
   output_path = "${path.root}/.terraform/build/api.zip"
+  # Without this the zip would depend on the file permissions of whoever built it.
+  output_file_mode = "0644"
 }
 
 resource "aws_cloudwatch_log_group" "api" {
