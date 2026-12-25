@@ -1,0 +1,135 @@
+# Plans and applies the app stack after a merge that changes it (ADR-018):
+# plan, stop if it isn't GitHub's to apply, wait for my approval, apply that plan.
+# The logs are public, so they only name what changes; the full plan is in the
+# private state bucket.
+name: deploy-app
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "infra/app/**"
+      - "infra/modules/**"
+      - "infra/scripts/**"
+      - "backend/api/**"
+      - "backend/scoring/score.py"
+      - "!backend/api/test_*.py"
+      - "!backend/api/conftest.py"
+      - "!infra/scripts/test_*.py"
+      - ".github/workflows/deploy-app.yml"
+  workflow_dispatch:
+
+permissions: {}
+
+# One run at a time, and never cut one off: an apply that stops halfway leaves
+# the state locked. A run that waits for me holds back the next one until I
+# approve or reject it, so the next plan always starts from the result.
+concurrency:
+  group: deploy-app
+  cancel-in-progress: false
+
+jobs:
+  # The tests run other people's packages, so they get no AWS access.
+  test:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # 3.13 matches the Lambda runtime.
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.13"
+      - run: pip install pytest boto3 -r backend/api/requirements.txt
+      - run: python -m pytest -q
+        working-directory: backend/scoring
+      - run: python -m pytest -q
+        working-directory: backend/api
+      - run: python -m pytest -q
+        working-directory: infra/scripts
+
+  plan:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # ask GitHub for the signed token AWS checks
+    outputs:
+      changes: ${{ steps.plan.outputs.changes }}
+      plan_name: ${{ steps.plan.outputs.plan_name }}
+      plan_sha256: ${{ steps.plan.outputs.plan_sha256 }}
+      package_sha256: ${{ steps.plan.outputs.package_sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.13"
+      # Before the AWS sign-in. It only downloads and copies files; none of the
+      # packages run here.
+      - run: backend/api/build.sh
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.16.4
+          terraform_wrapper: false # the wrapper would print the full output
+      # The sign-in step prints the role's internal ID, and these logs are
+      # public, so tell GitHub to hide it first. Stops if the secret is missing.
+      - name: Hide the role's internal ID
+        run: |
+          : "${ROLE_ID:?is not set}"
+          echo "::add-mask::$ROLE_ID"
+        env:
+          ROLE_ID: ${{ secrets.PLAN_ROLE_ID }}
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ secrets.PLAN_ROLE_ARN }}
+          aws-region: ap-south-1
+          role-duration-seconds: 900
+          mask-aws-account-id: true
+      - id: plan
+        run: infra/scripts/plan-app.sh
+        env:
+          STATE_BUCKET: ${{ secrets.STATE_BUCKET }}
+
+  apply:
+    needs: plan
+    if: needs.plan.outputs.changes == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25 # CloudFront can take a while; the sign-in lasts 30
+    # Waits here for my approval. AWS only gives the apply role to this environment.
+    environment: production-app
+    permissions:
+      contents: read
+      id-token: write # ask GitHub for the signed token AWS checks
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.16.4
+          terraform_wrapper: false
+      - name: Hide the role's internal ID
+        run: |
+          : "${ROLE_ID:?is not set}"
+          echo "::add-mask::$ROLE_ID"
+        env:
+          ROLE_ID: ${{ secrets.AWS_ROLE_ID }}
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ap-south-1
+          role-duration-seconds: 1800
+          mask-aws-account-id: true
+      - run: infra/scripts/apply-app.sh
+        env:
+          STATE_BUCKET: ${{ secrets.STATE_BUCKET }}
+          PLAN_NAME: ${{ needs.plan.outputs.plan_name }}
+          PLAN_SHA256: ${{ needs.plan.outputs.plan_sha256 }}
+          PACKAGE_SHA256: ${{ needs.plan.outputs.package_sha256 }}

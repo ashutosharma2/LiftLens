@@ -1,6 +1,7 @@
 # Runs every test and check on each pull request and on main.
 # It has no AWS credentials and read-only access to the repo, so it can't
-# change anything. Publishing the site is in deploy-site.yml.
+# change anything. Publishing the site is in deploy-site.yml
+# and changing the app stack in deploy-app.yml.
 name: checks
 
 on:
@@ -57,6 +58,10 @@ jobs:
         working-directory: backend/api
       - run: python -m pytest -q
         working-directory: backend/kill_switch
+      - run: python -m pytest -q
+        working-directory: infra/scripts
+      # Prints a fingerprint to compare with a build from my laptop (ADR-018).
+      - run: backend/api/build.sh
 
   terraform:
     runs-on: ubuntu-latest
