@@ -504,12 +504,14 @@ sequenceDiagram
 
 ## 15. Deployment
 
-How changes reach AWS. Every pull request and every push to `main` runs the checks on GitHub Actions, with no AWS access. A merge that changes the site also starts `deploy-site`, which builds it and publishes after the owner approves ([ADR-016](adr/016-publish-the-site-from-github.md)). A merge that changes the API or the app's settings starts `deploy-app`, which plans, stops if a permission would change, and applies the exact plan the owner approves ([ADR-018](adr/018-apply-the-app-stack-from-github.md)). Permissions, the data stack and the guardrails stack are still applied from the owner's laptop with SSO, after a reviewed plan. The guardrails stack runs as the SSO admin, so it can still be fixed while the deploy roles are locked. Showing the plan on the pull request comes next.
+How changes reach AWS. Every pull request and every push to `main` runs the checks on GitHub Actions, with no AWS access. A merge that changes the site also starts `deploy-site`, which builds it and publishes after the owner approves ([ADR-016](adr/016-publish-the-site-from-github.md)). A merge that changes the API or the app's settings starts `deploy-app`, which plans, stops if a permission would change, and applies the exact plan the owner approves ([ADR-018](adr/018-apply-the-app-stack-from-github.md)). Permissions, the data stack and the guardrails stack are still applied from the owner's laptop with SSO, after a reviewed plan. The guardrails stack runs as the SSO admin, so it can still be fixed while the deploy roles are locked. A pull request that touches the app stack also runs `compare-app`, which names what it would change without any AWS access ([ADR-019](adr/019-compare-the-code-on-a-pull-request.md)).
 
 ```mermaid
 flowchart LR
     PR["Branch + pull request"] --> Checks["GitHub Actions checks<br/>tests, lint, build, fmt, validate"]
+    PR -- "touches the app stack" --> Compare["GitHub Actions compare-app<br/>names what would change, no AWS access"]
     Checks -- "must pass" --> Merge["Owner merges to main"]
+    Compare -- "to read" --> Merge
 
     subgraph GitHub["GitHub Actions, deploy-site"]
         CIBuild["build<br/>tests, model check, no AWS access"] --> Approve{"Owner approves<br/>production"}

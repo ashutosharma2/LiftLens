@@ -33,7 +33,7 @@ You're only ever compared with yourself. There's no "ideal body" and no comparis
 | M2 Auth, API, data | ✅ | Cognito sign-up, DynamoDB, measurements API live and smoke-tested |
 | M3 Frontend | ✅ | Sign-in, guided capture with a live pose guide, measuring on the device, save, history with trend; photo checks, three-photo check-ins and a noise band calibrated on fresh photos; a poster for every check-in |
 | M4 Deploy | ⏳ | Live on CloudFront: the app from a private S3 bucket, the API behind `/api/*` and closed to everything else, a Content Security Policy. A full check-in worked on an iPhone in Chrome on 2026-12-21. Left: the Free plan subscription, a readable address, and a look at the posters and the figure on a phone |
-| M5 CI/CD | ⏳ | Tests and checks run on every pull request. Since 2026-12-25 GitHub also publishes the site, after a merge and my approval. Next: plan and apply the app stack the same way |
+| M5 CI/CD | ⏳ | Tests and checks run on every pull request. Since 2026-12-25 GitHub also publishes the site and applies the app stack, each after a merge and my approval. A pull request shows what it would change in the app stack. Next: a smaller set of permissions for my laptop |
 | M6 Portfolio finish | | Screenshots, cost write-up |
 
 ## Architecture
@@ -107,6 +107,7 @@ The kill switch finds app resources by tag (`Project=LiftLens`, `Stack=app`), so
 | [016](docs/adr/016-publish-the-site-from-github.md) | Publish the site from GitHub after an approval | No stored AWS keys, a role that can only replace the site's files, and the same $1 lock as the laptop's role |
 | [017](docs/adr/017-app-state-in-s3.md) | Keep the app stack's Terraform state in S3 | GitHub needs it to plan the app stack, and it can't be public |
 | [018](docs/adr/018-apply-the-app-stack-from-github.md) | Plan and apply the app stack from GitHub, except permissions | The public log only names what changes, I approve one exact plan, and GitHub can't give itself more access |
+| [019](docs/adr/019-compare-the-code-on-a-pull-request.md) | Compare the code on a pull request, without AWS access | A pull request can edit the scripts it runs, so the safe amount of access is none |
 
 ## Repository layout
 
@@ -121,10 +122,11 @@ The kill switch finds app resources by tag (`Project=LiftLens`, `Stack=app`), so
 | `infra/app/` | Terraform: API Lambda, site bucket and CloudFront (deployed) |
 | `infra/modules/api/` | The API Lambda module used by `infra/app/` |
 | `infra/modules/web/` | The site module: private S3 bucket, CloudFront distribution and its route function, and the access controls that let only CloudFront reach the bucket and the API |
+| `infra/compare/` | Shows what a pull request would change in the app stack, by planning both versions without AWS |
 | `infra/scripts/` | What GitHub runs to plan and apply the app stack, and `show-plan.sh` to read a plan before approving it |
 | `dev/` | Python prototype, the reference-number export for the parity tests, and the calibration scripts (`noise.py`, `compare_waist_rows.py`). Thresholds are calibrated in the app itself, at `localhost:5173/calibrate.html` under `npm run dev`, which also prints each side's numbers for the arm-angle sweep |
 | `docs/` | [Project story](docs/project-story.md), [how a photo is measured](docs/how-measuring-works.md), [pose model review](docs/pose-model-review.md), [arm-angle sweep plan](docs/arm-angle-sweep.md), [ADRs](docs/adr/), [system design](docs/system-design.md) (requirements, capacity, failure modes, threats), [architecture diagrams](docs/architecture.md), [API contract](docs/api.md) and [scoring](docs/scoring.md). The other files there describe the original FastAPI design and are marked superseded |
-| `.github/` | The checks, deploy-site and deploy-app workflows, and the pull request template |
+| `.github/` | The checks, compare-app, deploy-site and deploy-app workflows, and the pull request template |
 
 ## Running locally
 
@@ -140,6 +142,7 @@ You need Node 26, Python 3.13 and Terraform 1.16, the same versions the checks u
 python3 -m venv backend/.venv && backend/.venv/bin/pip install pytest boto3 -r backend/api/requirements.txt
 for d in scoring api kill_switch; do (cd backend/$d && ../.venv/bin/python -m pytest); done
 (cd infra/scripts && ../../backend/.venv/bin/python -m pytest)
+(cd infra/compare && ../../backend/.venv/bin/python -m pytest)   # needs Terraform, but no AWS sign-in
 ```
 
 To look around without an account, run `npm run dev` in `frontend/` and open `/preview.html`: the real screens with sample check-ins.

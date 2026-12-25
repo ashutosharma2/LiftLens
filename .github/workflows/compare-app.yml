@@ -1,0 +1,45 @@
+# Shows on a pull request what it would change in the app stack (ADR-019).
+# It runs code nobody has reviewed yet, so it has no AWS access, uses no
+# secrets, and can only read the repo. The real plan comes after the merge, in
+# deploy-app.yml.
+name: compare-app
+
+on:
+  pull_request:
+    paths:
+      - "infra/app/**"
+      - "infra/modules/**"
+      - "infra/compare/**"
+      - "infra/scripts/plan_summary.py"
+      - "backend/api/**"
+      - "backend/scoring/score.py"
+      - "!backend/api/test_*.py"
+      - "!backend/api/conftest.py"
+      - ".github/workflows/compare-app.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compare-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # GitHub checks out the pull request already merged into main, so the
+      # commit before it is main as it is now.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.13"
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.16.4
+          terraform_wrapper: false
+      - run: python3 infra/compare/compare_app.py HEAD^1 HEAD
