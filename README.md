@@ -18,6 +18,8 @@ LiftLens tracks one number: your shoulder-to-waist ratio, measured edge to edge 
 
 Each check-in takes three photos, stepping out of frame between them, and uses their average, because how you stand moves one photo's ratio by about 3% ([ADR-009](docs/adr/009-average-three-photos.md)). Your first check-in shows the ratio. Every later one shows the percent change since that first one, along with the formula, the inputs and a one-sentence explanation. A change within ±6.2% is reported as noise rather than progress; that band was calibrated from repeat photos measured by the app itself ([scoring](docs/scoring.md)), because the same model reads a photo about 4% differently on a GPU than on a CPU ([how a photo is measured](docs/how-measuring-works.md#why-the-browser-and-python-disagree)). Photos the numbers can't be trusted on, like a sideways shot or arms touching the waist, get a retake with a reason instead of a number ([ADR-008](docs/adr/008-capture-checks-and-pose-matching.md)).
 
+The angle of your arms changes how wide your shoulders measure. From the second check-in on, a live guide in the app's camera shows during the countdown whether your arms match your first check-in, with colours and arrows you can read from 2 m away. If a photo is still off, you can keep it: the check-in is saved with its ratio but left out of your progress, and its report says why ([ADR-013](docs/adr/013-live-pose-guide.md)). The next experiment, photos at [set arm angles](docs/arm-angle-sweep.md), will show whether those check-ins can be corrected and counted.
+
 Every check-in becomes a poster: your ratio in heavy digits, and the two measured widths as strips of tape drawn to scale. Its colours say whether anything changed, and a rise and a fall look the same ([ADR-014](docs/adr/014-posters-and-a-plain-app.md)). Each check-in also has a report with a figure you can turn, showing what was measured and what wasn't ([ADR-011](docs/adr/011-pages-around-the-score.md), [ADR-012](docs/adr/012-anatomical-body-map.md)).
 
 You're only ever compared with yourself. There's no "ideal body" and no comparison with other users. Running it costs $0 a month, and automatic guardrails stop the app if that ever changes.
@@ -26,17 +28,17 @@ You're only ever compared with yourself. There's no "ideal body" and no comparis
 
 | Milestone | | |
 |---|---|---|
-| M0 Guardrails | ✅ | Budget alerts, budget action, kill switch, deployed and tested |
+| M0 Guardrails | ✅ | Budget alerts, budget action, kill switch and request alarms, deployed and tested |
 | M1 Measurement engine | ✅ | Browser measurement (TypeScript) with the same maths as the Python prototype; scoring module |
 | M2 Auth, API, data | ✅ | Cognito sign-up, DynamoDB, measurements API live and smoke-tested |
-| M3 Frontend | ✅ | Sign-in, guided capture, measuring on the device, save, history with trend; photo checks, three-photo check-ins and a noise band calibrated on fresh photos |
-| M4 Deploy | ⏳ | Live on CloudFront: the app from a private S3 bucket, the API behind `/api/*` and closed to everything else, a Content Security Policy. Left: the Free plan subscription and a check-in on a phone |
+| M3 Frontend | ✅ | Sign-in, guided capture with a live pose guide, measuring on the device, save, history with trend; photo checks, three-photo check-ins and a noise band calibrated on fresh photos; a poster for every check-in |
+| M4 Deploy | ⏳ | Live on CloudFront: the app from a private S3 bucket, the API behind `/api/*` and closed to everything else, a Content Security Policy. A full check-in worked on an iPhone in Chrome on 2026-12-21. Left: the Free plan subscription, a readable address, and a look at the posters and the figure on a phone |
 | M5 CI/CD | ⏳ | Tests and checks run on every pull request; plan and apply through OIDC are still to come |
 | M6 Portfolio finish | | Screenshots, cost write-up |
 
 ## Architecture
 
-Solid boxes and arrows are built; dashed ones are planned. **[All 15 architecture diagrams](docs/architecture.md)**: containers, components, infrastructure, identity, trust boundaries, sign-in, capture states, the measurement pipeline, saving, scoring, the data model, guardrails and deployment.
+Everything in this diagram is built. **[All 15 architecture diagrams](docs/architecture.md)**: containers, components, infrastructure, identity, trust boundaries, sign-in, capture states, the measurement pipeline, saving, scoring, the data model, guardrails and deployment.
 
 ```mermaid
 flowchart LR
@@ -116,8 +118,8 @@ The kill switch finds app resources by tag (`Project=LiftLens`, `Stack=app`), so
 | `infra/app/` | Terraform: API Lambda, site bucket and CloudFront (deployed) |
 | `infra/modules/api/` | The API Lambda module used by `infra/app/` |
 | `infra/modules/web/` | The site module: private S3 bucket, CloudFront distribution and its route function, and the access controls that let only CloudFront reach the bucket and the API |
-| `dev/` | Python prototype, the reference-number export for the parity tests, and the calibration scripts (`noise.py`, `compare_waist_rows.py`). Thresholds are calibrated in the app itself, at `localhost:5173/calibrate.html` under `npm run dev` |
-| `docs/` | [Project story](docs/project-story.md), [how a photo is measured](docs/how-measuring-works.md), [pose model review](docs/pose-model-review.md), [ADRs](docs/adr/), [system design](docs/system-design.md) (requirements, capacity, failure modes, threats), [architecture diagrams](docs/architecture.md), [API contract](docs/api.md) and [scoring](docs/scoring.md). The other files there describe the original FastAPI design and are marked superseded |
+| `dev/` | Python prototype, the reference-number export for the parity tests, and the calibration scripts (`noise.py`, `compare_waist_rows.py`). Thresholds are calibrated in the app itself, at `localhost:5173/calibrate.html` under `npm run dev`, which also prints each side's numbers for the arm-angle sweep |
+| `docs/` | [Project story](docs/project-story.md), [how a photo is measured](docs/how-measuring-works.md), [pose model review](docs/pose-model-review.md), [arm-angle sweep plan](docs/arm-angle-sweep.md), [ADRs](docs/adr/), [system design](docs/system-design.md) (requirements, capacity, failure modes, threats), [architecture diagrams](docs/architecture.md), [API contract](docs/api.md) and [scoring](docs/scoring.md). The other files there describe the original FastAPI design and are marked superseded |
 | `.github/` | The checks workflow and the pull request template |
 
 ## Running locally
@@ -143,6 +145,12 @@ The same checks run on GitHub Actions for every pull request and every push to `
 
 **The app**
 
+Measuring needs MediaPipe's pose model, which isn't kept in this repo. Download it once (5.8 MB):
+
+```sh
+curl -fo dev/pose_landmarker_lite.task https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task
+```
+
 The app signs in against the deployed user pool, and the dev server forwards `/api/*` to the deployed API. Once the data and app stacks exist (see Deploying), write the settings it needs into the gitignored `frontend/.env.local`, then start it:
 
 ```sh
@@ -150,7 +158,7 @@ AWS_PROFILE=liftlens-deploy frontend/scripts/write-env.sh
 (cd frontend && npm run dev)
 ```
 
-`npm run dev` copies the MediaPipe model files into place first. Open the app in a desktop browser at the address it prints. On a phone, use the CloudFront site: over your local network the dev server is plain HTTP, and the camera and sign-in need a secure (HTTPS) page.
+`npm run dev` copies the model and MediaPipe's own files into place first. Open the app in a desktop browser at the address it prints. On a phone, use the CloudFront site: over your local network the dev server is plain HTTP, and the camera and sign-in need a secure (HTTPS) page.
 
 ## Deploying
 
@@ -191,7 +199,7 @@ AWS_PROFILE=liftlens-deploy terraform -chdir=infra/app plan -out=app.tfplan
 AWS_PROFILE=liftlens-deploy terraform -chdir=infra/app apply app.tfplan
 ```
 
-Then build the site and publish it to the bucket behind CloudFront. The build needs the pose model file in `dev/` (see `dev/landmark_test.py`):
+Then build the site and publish it to the bucket behind CloudFront. The deploy script stops if the pose model isn't in `dev/` (the download is under [Running locally](#running-locally)):
 
 ```sh
 AWS_PROFILE=liftlens-deploy frontend/scripts/write-env.sh
