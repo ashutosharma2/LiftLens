@@ -1,12 +1,15 @@
 # Next session: one task
 
-**In progress: publish the site from GitHub** ([ADR-016](docs/adr/016-publish-the-site-from-github.md), step 1 of 3)
-GitHub published the site for the first time on 2026-12-25, and every file matches a separate build. What's left:
+**In progress: the app stack's state in S3** ([ADR-017](docs/adr/017-app-state-in-s3.md))
+Publishing the site from GitHub works (2026-12-25), so this is the first half of step 2 in [ADR-016](docs/adr/016-publish-the-site-from-github.md). The code is written. What's left, in this order:
 
-1. Sign in on the live site and check that my check-ins show up.
-2. After the next run, check that its log hides the role's internal ID.
+1. Plan and apply the guardrails stack, which creates the bucket.
+2. Move the state ([steps](infra/README.md#reference-moving-the-app-state-to-s3)). The plan afterwards must say "No changes".
+3. Merge the pull request. Not earlier: app commands stop working until the state has moved.
 
-Then step 2: Terraform's state in S3, and applying the app stack from GitHub after a merge. First decide how much of a plan the public logs may show.
+Also still open: sign in on the live site once and check that my check-ins show up.
+
+Then the second half: GitHub plans the app stack, I approve, GitHub applies it.
 
 **The new look on my phone, and a storage test for photo posters**
 Step 1 of [ADR-014](docs/adr/014-posters-and-a-plain-app.md) is built (2026-12-22): a poster for every check-in, made from its two measured widths, and a plain app around it. It has been on the live site since the same day, but the signed-in pages have only been seen on the laptop.

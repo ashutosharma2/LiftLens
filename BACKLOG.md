@@ -37,7 +37,8 @@
 - [x] ADR-002: pose extraction in browser (MediaPipe JS) vs container-image Lambda
 - [ ] Update docs/ to the serverless architecture
 - [x] M5: publish the site from GitHub after an approval (ADR-016, step 1). First run on 2026-12-25
-- [ ] M5: plan and apply the app stack from GitHub (ADR-016, steps 2 and 3): state in S3, apply after a merge and my approval, plan on the pull request with a role that never reads user data. GitHub's role never changes permissions, so those applies stay on my laptop. Decide two things first: how much of a plan to print, since Actions logs on a public repo are public and ARNs include the account ID, and the cost of the state bucket, since S3 has no permanent free tier on this account
+- [ ] M5: move the app stack's state to S3 (ADR-017). Written on 2026-12-25; still to do: create the bucket, then move the state, then merge
+- [ ] M5: plan and apply the app stack from GitHub (ADR-016, steps 2 and 3): apply after a merge and my approval, plan on the pull request with a role that never reads user data. Decided on 2026-12-25: the public log names the resources and settings that change but never their values, and the full plan stays in the private state bucket. If a plan changes permissions the run stops, I apply those from my laptop, and then re-run it. Removing a permission takes two merges: the code that uses it goes first
 - [ ] M5: replace the AdministratorAccess permission set with a custom least-privilege set built from the actions Terraform actually used (CloudTrail)
 - [ ] Find end-sem exam dates and shift milestones
 - [ ] Measure more muscle groups on the body map (later version); needs a method that's reliable from photos before anything is shown

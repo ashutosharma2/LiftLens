@@ -209,6 +209,7 @@ flowchart TB
         SNS["SNS liftlens-guardrail-alerts"]
         Ops["SNS liftlens-ops-alerts<br/>email only"]
         Kill["Lambda liftlens-kill-switch<br/>reserved 2, logs kept 7 days"]
+        State["Private S3 bucket<br/>the app stack's Terraform state"]
     end
 
     subgraph D["infra/data · deletion-protected · applied as liftlens-deploy"]
@@ -236,6 +237,9 @@ flowchart TB
     FnUrl --> ApiFn
     ApiFn --> Table
     ApiFn -- "verifies tokens from" --> Pool
+
+    class State planned
+    classDef planned stroke-dasharray: 5 5
 ```
 
 ## 6. Identity and access
@@ -262,7 +266,7 @@ flowchart LR
     subgraph Roles["Service roles (least privilege)"]
         ApiR["liftlens-api-role<br/>PutItem + Query on one table, own logs"]
         KillR["liftlens-kill-switch<br/>tag search, concurrency on Stack=app,<br/>CloudFront update on Stack=app, own logs"]
-        BudgetR["liftlens-budget-action<br/>attach/detach deny-all on liftlens-deploy only"]
+        BudgetR["liftlens-budget-action<br/>attach/detach deny-all on the two deploy roles only"]
     end
 
     subgraph Grants["Resource permissions (no role)"]

@@ -17,7 +17,7 @@ Three Terraform roots, each with its own state:
 
 | Root | Manages | Lifecycle | Applied as |
 |---|---|---|---|
-| `guardrails/` | Budget, budget action, deploy role, GitHub's role ([ADR-016](../docs/adr/016-publish-the-site-from-github.md)), alert topic, kill switch, CloudWatch alarms and their email topic | Long-lived; never destroyed with the app | SSO admin (`liftlens` profile), so it stays fixable while the deploy role is locked |
+| `guardrails/` | Budget, budget action, deploy role, GitHub's role ([ADR-016](../docs/adr/016-publish-the-site-from-github.md)), alert topic, kill switch, CloudWatch alarms and their email topic, the bucket for the app's state ([ADR-017](../docs/adr/017-app-state-in-s3.md)) | Long-lived; never destroyed with the app | SSO admin (`liftlens` profile), so it stays fixable while the deploy role is locked |
 | `data/` | Measurement table, Cognito user pool and app client | Long-lived; deletion protection on both ([ADR-006](../docs/adr/006-protected-data-stack.md)) | `liftlens-deploy` role |
 | `app/` | API Lambda, Function URL, logs and role (`modules/api`); the app's S3 bucket and CloudFront distribution (`modules/web`) | Can be destroyed and recreated freely, but once the CloudFront pricing plan is on, cancel it first and delete the web ACL it leaves behind, which is billed on its own ([ADR-010](../docs/adr/010-cloudfront-hosting.md)) | `liftlens-deploy` role, which the budget action can lock |
 
@@ -38,7 +38,7 @@ The email alarms publish to their own topic, `liftlens-ops-alerts`, so they can 
 
 ## Result
 
-- The guardrails stack is deployed (22 resources) and was tested end to end: a direct invoke of the kill switch, then a message through SNS that triggered it automatically.
+- The guardrails stack is deployed (25 resources) and was tested end to end: a direct invoke of the kill switch, then a message through SNS that triggered it automatically.
 - The alarms were tested on 2026-12-11. The three email alarms, forced into alarm, each sent their email. A real burst of 1,300 requests (705 ran, 595 were refused with a 429) tripped the flood alarm, which stopped the API within 2 minutes of the first request; it was restored with the steps below. Refused requests counted as throttles, not invocations, so they weren't billed.
 - The app stack can be destroyed and rebuilt without touching cost protection or user data.
 - The data stack (3 resources) and app stack (15 resources, CloudFront and the site bucket included) are deployed and smoke-tested: sign-up, email confirmation, a saved measurement and the history read back, and a full check-in on an iPhone through the live site.
@@ -79,7 +79,24 @@ gh secret set SITE_BUCKET --env production --body "$(terraform -chdir=infra/app 
 gh secret set DISTRIBUTION_ID --env production --body "$(terraform -chdir=infra/app output -raw distribution_id)"
 ```
 
-Rebuilding the app stack changes the last two, so set them again after that. Recreating the role changes `AWS_ROLE_ID`, the internal ID that the workflow hides from its log.
+The last two read the app's state from S3, so run `export AWS_PROFILE=liftlens-deploy` first; without a sign-in they would save an empty secret. Rebuilding the app stack changes them, so set them again after that. Recreating the role changes `AWS_ROLE_ID`, the internal ID that the workflow hides from its log.
+
+## Reference: moving the app state to S3
+
+Done once ([ADR-017](../docs/adr/017-app-state-in-s3.md)), after the guardrails stack has created the bucket. From the repo root:
+
+```sh
+cp infra/app/terraform.tfstate infra/app/terraform.tfstate.before-s3   # git-ignored, like every state file
+echo "bucket = \"$(terraform -chdir=infra/guardrails output -raw state_bucket)\"" > infra/app/backend.hcl
+export AWS_PROFILE=liftlens-deploy
+terraform -chdir=infra/app init -migrate-state -backend-config=backend.hcl   # answer yes to copying the state
+backend/api/build.sh
+terraform -chdir=infra/app plan   # must say "No changes"
+```
+
+On another machine, write `backend.hcl` the same way or by hand and run `terraform -chdir=infra/app init -backend-config=backend.hcl`.
+
+If a run is cut off and leaves the lock behind, the next one says who holds it. Make sure nothing is running, then use `terraform -chdir=infra/app force-unlock <lock-id>`. To undo a bad state, copy an older version of `app/terraform.tfstate` over the current one in S3, then plan before anything else.
 
 ## Reference: running Terraform
 
@@ -88,9 +105,9 @@ aws sso login --profile liftlens
 export AWS_PROFILE=liftlens
 
 cd infra/guardrails   # or infra/data, infra/app with AWS_PROFILE=liftlens-deploy
-terraform init
+terraform init                    # infra/app also needs -backend-config=backend.hcl
 terraform plan -out=plan.tfplan   # review every resource
 terraform apply plan.tfplan
 ```
 
-The guardrails root needs `alert_email` in a gitignored `terraform.tfvars`. State is local for now (gitignored) and moves to an S3 backend in M5.
+The guardrails root needs `alert_email` in a gitignored `terraform.tfvars`. The app stack's state is in S3; the guardrails and data stacks keep theirs on my laptop (gitignored).
