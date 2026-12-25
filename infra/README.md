@@ -19,7 +19,7 @@ Three Terraform roots, each with its own state:
 |---|---|---|---|
 | `guardrails/` | Budget, budget action, deploy role, GitHub's roles ([ADR-016](../docs/adr/016-publish-the-site-from-github.md), [ADR-018](../docs/adr/018-apply-the-app-stack-from-github.md)), alert topic, kill switch, CloudWatch alarms and their email topic, the bucket for the app's state ([ADR-017](../docs/adr/017-app-state-in-s3.md)), my everyday read-only sign-in ([ADR-020](../docs/adr/020-two-aws-sign-ins.md)) | Long-lived; never destroyed with the app | The admin user (`liftlens-admin` profile), so it stays fixable while the deploy role is locked |
 | `data/` | Measurement table, Cognito user pool and app client | Long-lived; deletion protection on both ([ADR-006](../docs/adr/006-protected-data-stack.md)) | `liftlens-deploy` role |
-| `app/` | API Lambda, Function URL, logs and role (`modules/api`); the app's S3 bucket and CloudFront distribution (`modules/web`) | Can be destroyed and recreated freely, but once the CloudFront pricing plan is on, cancel it first and delete the web ACL it leaves behind, which is billed on its own ([ADR-010](../docs/adr/010-cloudfront-hosting.md)) | `liftlens-deploy` role, which the budget action can lock |
+| `app/` | API Lambda, Function URL, logs and role (`modules/api`); the app's S3 bucket and CloudFront distribution (`modules/web`) | Can be destroyed and recreated freely, but cancel the CloudFront Free plan first and delete the firewall it leaves behind, which is billed on its own ([the steps](#reference-the-free-plan-and-its-firewall)) | `liftlens-deploy` role, which the budget action can lock |
 
 - Every resource gets default tags `Project`, `ManagedBy` and `Stack`. Because the roots don't share state, the kill switch finds app resources by tag (`Project=LiftLens`, `Stack=app`), so it can never stop itself.
 - No AWS profile is named in the code; credentials come from the environment (`AWS_PROFILE` locally, a short-lived role on GitHub).
@@ -186,6 +186,30 @@ region = ap-south-1
 7. Last, in the console, remove `AdministratorAccess` from the everyday user. Keep the admin user's: AWS deletes the role when nobody has it.
 
 If neither user can get in, sign in as root and assign access again in IAM Identity Center.
+
+## Reference: the Free plan and its firewall
+
+The site has been on CloudFront's Free plan since 2026-12-26 ([ADR-010](../docs/adr/010-cloudfront-hosting.md)). Subscribing created a firewall (an AWS WAF web ACL) that checks every request. Both were made in the console and aren't in Terraform, so changes to them need the admin user in a private window ([the two sign-ins](#reference-the-two-sign-ins)). The plan is $0 only while it stays on Free: Pro is $15 a month, and Bot Control costs extra.
+
+The firewall has three of AWS's rule groups, all set to count: they flag a request and let it through. To see what they flagged in the last three hours, which is as far back as AWS keeps the details (macOS `date`):
+
+```sh
+export AWS_PROFILE=liftlens
+ACL=$(aws wafv2 list-web-acls --scope CLOUDFRONT --region us-east-1 --query 'WebACLs[0].ARN' --output text)
+for rules in AmazonIpReputationList CommonRuleSet KnownBadInputsRuleSet; do
+  echo "$rules"
+  aws wafv2 get-sampled-requests --scope CLOUDFRONT --region us-east-1 --web-acl-arn "$ACL" \
+    --rule-metric-name "AWS-AWSManagedRules$rules" --max-items 500 \
+    --time-window "StartTime=$(date -u -v-175M +%Y-%m-%dT%H:%M:%SZ),EndTime=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    --query 'SampledRequests[].[Timestamp,Request.Method,Request.URI,RuleNameWithinRuleGroup]' --output text
+done
+```
+
+An empty list only means something if counting works, so send a request that should be flagged, `curl -H 'User-Agent:' <site_url>`, and look for `NoUserAgent_HEADER` under `CommonRuleSet`.
+
+To switch from counting to blocking, open the distribution in the CloudFront console, go to its Security tab and turn off monitor mode for the protections. Then save a check-in to make sure the app still works.
+
+Before `terraform destroy` on the app, cancel the plan in the CloudFront console; a Free plan ends at once. Then delete the web ACL in the AWS WAF console, or it's billed every month.
 
 ## Reference: running Terraform
 

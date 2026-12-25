@@ -1,7 +1,12 @@
 # Next session: one task
 
 **Next: finish M4** (M5 was finished on 2026-12-26 with [two AWS sign-ins](docs/adr/020-two-aws-sign-ins.md))
-Two things are left, and both are steps for me in a browser: subscribe the distribution to the Free plan in the CloudFront console, and claim the free domain. The details are under "Still open from M4" below.
+The site has been on CloudFront's Free plan since 2026-12-26. Next: claim the free domain, a step for me in a browser. The details are under "Still open from M4" below.
+
+On my iPhone, from 2027-01-01 and not before, because the storage test needs a week without LiftLens on it:
+1. Open LiftLens in Chrome and from the home screen, and note whether I'm still signed in.
+2. Save a check-in, once on Wi-Fi and once on mobile data.
+3. Within three hours, look at what the firewall flagged ([how](infra/README.md#reference-the-free-plan-and-its-firewall)). If it flagged none of my requests, switch it from counting to blocking and save one more check-in. At the same time, decide on a limit per IP address.
 
 Also still open: sign in on the live site once and check that my check-ins show up.
 
@@ -17,9 +22,8 @@ Later: session B of the sweep on another day, then the fit; and step 2 of the gu
 
 Still open from M4:
 - A readable address instead of CloudFront's random one: my own domain, free for its first year through the GitHub student pack, and given up after that so the project stays at $0. The pack was approved on 2026-12-23, and its offers open about three days later. Still to decide: what happens to people's bookmarks and to posters saved on a phone when the name ends. Photo posters wait for this too, because a browser keeps stored files per address.
-- Subscribe the distribution to the flat-rate Free plan in the CloudFront console.
 - Still to look at on a phone: the 3D figure. The diagrams, README and project story are up to date (2026-12-25), and a check-in on my phone through the live site is done (2026-12-21, iPhone, Chrome).
-- About the Free plan: the setup already fits it, my own domain included (checked against AWS's docs on 2026-12-25). Use the console, not the command line, which needs a web ACL to exist already, and one made on its own is billed until the plan covers it. Afterwards, load the site, sign in and save a check-in on the laptop, because the plan's firewall inspects every request.
+- Let the firewall block, after the iPhone check above. The Free plan also covers my own domain once I have it.
 
 Still open:
 - Phone GPU check: Safari's own code is done in the iPhone simulator (it matches Chrome on the same pixels; its resize moves a photo up to 3.4%). Still to do: the 17 calibration photos through `calibrate.html` on my phone as the laptop's exact resized pixels (`dev/fixtures/liftlens-phone-test.zip`), compared with the laptop's readings. If the phone reads differently, a baseline on one device and a check-in on another adds wobble.

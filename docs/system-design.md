@@ -33,7 +33,8 @@
 | DynamoDB reads | 5 a second provisioned (25 free) | See below | Fine for about a year of history |
 | Cognito users | 10,000 monthly active users (Lite tier) | Under 10 | 1,000× |
 | CloudWatch Logs | 5 GB a month | Kilobytes; kept 7 days | Effectively unlimited |
-| Data out to the internet | 100 GB a month | Kilobytes | Effectively unlimited |
+| CloudFront Free plan | 1,000,000 requests and 100 GB a month; beyond that it may be slowed down, never billed | 3,793 requests in the 30 days to 2026-12-26, mostly testing | Over 250× |
+| Data out to the internet, outside CloudFront | 100 GB a month | Kilobytes | Effectively unlimited |
 
 **API concurrency.** The API reserves 2 concurrent executions. A warm request takes 1 to 20 ms, so two slots handle well over a hundred requests a second; ten users never need more than two at once. A request beyond the limit is refused by Lambda (429) and the app says "Something went wrong. Try again."
 
@@ -85,7 +86,8 @@
 | Risk | Impact | Why it's accepted | Revisit |
 |---|---|---|---|
 | No backups | A bug, a bad edit or a regional loss could wipe history that can't be retaken | Backups aren't always-free; the data is numbers only and the users are a few friends | If anyone comes to depend on their history |
-| A slow flood just under the alarm line | At most about $1.40 a month (about 3 requests a second never trips the 1,000-in-5-minutes alarm) | Small, and the $1 budget catches it. Since M4 the API answers only CloudFront, which shuts its direct address, but a request without a sign-in sent through the site still runs the API for a moment before it's refused | Once the CloudFront Free plan is on: it includes a firewall that can limit requests per IP address |
+| A slow flood just under the alarm line | At most about $1.40 a month (about 3 requests a second never trips the 1,000-in-5-minutes alarm) | Small, and the $1 budget catches it. Since M4 the API answers only CloudFront, which shuts its direct address, but a request without a sign-in sent through the site still runs the API for a moment before it's refused | When the firewall that came with the Free plan starts blocking, after a check-in from my iPhone: it can also limit requests per IP address, at no extra cost |
+| The firewall only counts for now | A known attack pattern is flagged but still reaches the site and the API | The token check, the validation and the flood alarm don't depend on it, and blocking a friend by mistake would be hard to notice ([ADR-010](adr/010-cloudfront-hosting.md)) | After a check-in from my iPhone, from 2027-01-01 |
 | Single region | A regional outage takes the app down | A day down is acceptable | If availability needs change |
 | Terraform state on one laptop | Losing the laptop means importing every resource back into Terraform | The app stack's state is in S3, versioned, for well under a cent a month ([ADR-017](adr/017-app-state-in-s3.md)); the guardrails and data stacks, 41 resources I rarely change, stay local | M5 |
 | An admin user with full access | A session stolen while it's signed in could change anything in AWS, for up to 4 hours | It's used a few days a month at most and signed out afterwards, and something has to be able to repair everything ([ADR-020](adr/020-two-aws-sign-ins.md)) | If changes from the laptop become frequent |

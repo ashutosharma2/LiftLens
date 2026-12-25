@@ -32,7 +32,7 @@ You're only ever compared with yourself. There's no "ideal body" and no comparis
 | M1 Measurement engine | ✅ | Browser measurement (TypeScript) with the same maths as the Python prototype; scoring module |
 | M2 Auth, API, data | ✅ | Cognito sign-up, DynamoDB, measurements API live and smoke-tested |
 | M3 Frontend | ✅ | Sign-in, guided capture with a live pose guide, measuring on the device, save, history with trend; photo checks, three-photo check-ins and a noise band calibrated on fresh photos; a poster for every check-in |
-| M4 Deploy | ⏳ | Live on CloudFront: the app from a private S3 bucket, the API behind `/api/*` and closed to everything else, a Content Security Policy. A full check-in worked on an iPhone in Chrome on 2026-12-21. Left: the Free plan subscription, a readable address, and a look at the posters and the figure on a phone |
+| M4 Deploy | ⏳ | Live on CloudFront: the app from a private S3 bucket, the API behind `/api/*` and closed to everything else, a Content Security Policy, and CloudFront's Free plan with its firewall since 2026-12-26. A full check-in worked on an iPhone in Chrome on 2026-12-21. Left: a readable address, a look at the posters and the figure on a phone, and letting the firewall block after a check-in from that phone |
 | M5 CI/CD | ✅ | Tests and checks run on every pull request, which also shows what it would change in the app stack. Since 2026-12-25 GitHub publishes the site and applies the app stack, each after a merge and my approval. My everyday AWS sign-in only reads since 2026-12-26 |
 | M6 Portfolio finish | | Screenshots, cost write-up |
 

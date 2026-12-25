@@ -2,7 +2,7 @@
 
 Scenario, Obstacle, Action, Result, Troubleshooting. This is how LiftLens was planned and built, the decisions behind it, and what went wrong along the way. The detailed reasoning for each decision is in the [ADRs](adr/).
 
-**Status:** in progress. Cost guardrails (M0), the measurement engine (M1), the backend (M2) and the browser app (M3) are done. The app is live on CloudFront (M4), and I've done a full check-in with it on my iPhone; what's left there is a flat-rate plan to subscribe to and a readable address. GitHub tests every pull request and deploys what I approve, and my everyday AWS sign-in only reads (M5).
+**Status:** in progress. Cost guardrails (M0), the measurement engine (M1), the backend (M2) and the browser app (M3) are done. The app is live on CloudFront (M4), and I've done a full check-in with it on my iPhone; it's on CloudFront's Free plan, and what's left there is a readable address and a last check on the phone. GitHub tests every pull request and deploys what I approve, and my everyday AWS sign-in only reads (M5).
 
 ---
 
@@ -137,6 +137,7 @@ My first instinct was to run the pose model in a Lambda. When I weighed it prope
 - Moved the sign-in token to its own header, because CloudFront's signature takes over the usual one.
 - Added a Content Security Policy to the built page, so it runs only its own scripts and connects only to the API and Cognito.
 - Kept deploys on my laptop: a script builds the app, uploads it and clears CloudFront's cache. On 2026-12-21 I did a full check-in on my iPhone through the live site.
+- Moved the site to CloudFront's Free plan, which stays at $0 even under attack. It came with a firewall. I left it counting suspicious requests instead of blocking them until I've seen a check-in from my iPhone go through, because a friend blocked by mistake couldn't tell why.
 
 ### 16. Stopped turning check-ins away for the arm angle ([ADR-013](adr/013-live-pose-guide.md))
 
@@ -234,6 +235,12 @@ Each entry gives the problem, its root cause, the fix, and what I took away from
 - *Cause:* AWS's records showed that my everyday user had approved both requests, most likely in a browser window that was already signed in. The command line also keeps access it fetched earlier, which would have hidden a correct sign-in.
 - *Fix:* pasted the link into the private window where the admin was signed in, and deleted the old copies. The steps now include both.
 - *Lesson:* ask AWS who you are before changing anything. "Signed in" doesn't say as whom.
+
+**A check-in through the new firewall proved nothing.**
+- *Problem:* I had planned to show that the firewall lets real use through by saving a check-in. It saved, but it would have saved either way.
+- *Cause:* the firewall arrived set to count. It flags suspicious requests and lets them all through.
+- *Fix:* looked at what it had flagged instead of whether the check-in saved: nothing. Then I sent a request it should flag, and it did, so the empty list meant something.
+- *Lesson:* before trusting a pass, make sure the test can fail.
 
 ### Local tooling
 

@@ -1,7 +1,7 @@
 # ADR-010: Host the app on CloudFront's Free plan, with the API behind it
 
 - Status: Accepted
-- Date: 2026-12-11
+- Date: 2026-12-11. On the Free plan since 2026-12-26
 
 ## Scenario
 
@@ -17,7 +17,8 @@ The app only ran on my laptop. A phone can't use it over the local network, beca
 
 ## Action
 
-- **CloudFront's flat-rate Free plan** ([AWS](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/flat-rate-pricing-plan.html)): $0 a month, no overage charges even under attack, and a 5 GB S3 storage credit that covers the 45 MB bucket. The distribution starts on the always-free pay-as-you-go tier and is subscribed to the plan in the console, because I found no Terraform support for the subscription. The plan attaches its own AWS WAF web ACL, which Terraform ignores.
+- **CloudFront's flat-rate Free plan** ([AWS](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/flat-rate-pricing-plan.html)): $0 a month, no overage charges even under attack, and a 5 GB S3 storage credit that covers the 45 MB bucket. The distribution starts on the always-free pay-as-you-go tier and is subscribed to the plan in the console, because I found no Terraform support for the subscription. The plan attaches its own AWS WAF web ACL, a firewall that checks every request, and Terraform ignores it.
+- **The firewall counts before it blocks** (2026-12-26). It came with three of AWS's rule groups: bad IP addresses, common attacks and known bad inputs. All three are set to count, so they flag a request and let it through. They stay that way until I've checked a check-in from my iPhone, which can't happen before 2027-01-01 because of the storage test in [ADR-014](014-posters-and-a-plain-app.md). If nothing real is flagged, I switch them to block. I'm waiting because a person blocked by mistake would only read "LiftLens isn't reachable right now", which doesn't say why.
 - **The default `*.cloudfront.net` address,** with CloudFront's certificate. No domain, no certificate of my own.
 - **A private bucket that only this distribution can read,** through an origin access control. The project rule to expire uploads after 30 days doesn't apply: the bucket holds the app itself, and expiring it would take the site down. Only unfinished uploads are cleaned up, after a day.
 - **The API behind the same address at `/api/*`,** never cached. CloudFront signs every request it forwards, and the Function URL now requires that signature (`AWS_IAM`), so direct calls are refused before the code runs. Only this distribution may invoke it.
@@ -37,6 +38,8 @@ Alternatives considered:
 - **A custom 403/404 error page instead of the function:** it would turn real API errors into the app's home page.
 - **Hash URLs (`/#/history`):** no infrastructure, but a routing change and uglier addresses.
 - **Deploying from GitHub Actions now:** pulls M5's OIDC role, model files in CI and public-log questions into M4.
+- **Blocking from the first day:** safer against attacks, but the only visit checked so far came from my laptop.
+- **Subscribing from the command line** (AWS has a command for it now): the firewall has to exist first, and it's billed on its own until the plan covers it. The console makes both in one step.
 
 ## Result
 
@@ -44,4 +47,7 @@ Alternatives considered:
 - The API's address answers only CloudFront. Strangers are refused before any code runs.
 - Local development forwards `/api/*` through CloudFront as well, so it exercises the same path as production.
 - In a production build under the policy, a request to Google's logging address and an injected inline script were both refused. Sign-in, WebAssembly, the fonts and the 3D figure all worked with no violations, and measuring two photos gave the same 1.591 and 1.534 as before.
+- The plan is active and covers the distribution and its firewall. Terraform still sees no changes in any stack.
+- A check-in saved from my laptop went through the firewall with none of its 8 requests flagged. A request sent on purpose without a browser name was flagged, so the counting works.
+- The firewall lives only in the console. Nothing in this repository would bring its settings back, so they're written down in the [runbook](../../infra/README.md#reference-the-free-plan-and-its-firewall).
 - A distribution on a pricing plan can't be deleted until the plan is cancelled, so a full `terraform destroy` of the app stack now needs that one manual step first. Cancelling also moves the web ACL the plan attached to [normal pricing](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/flat-rate-pricing-plan.html), and Terraform doesn't manage it, so it has to be deleted by hand or it will be billed every month.

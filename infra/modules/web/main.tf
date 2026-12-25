@@ -3,9 +3,9 @@
 # CloudFront signs every request it sends to S3 and to the API, so neither
 # answers anyone who goes around it.
 #
-# Cost: CloudFront is always free up to 10M requests and 1 TB a month, then
-# moves to the flat-rate Free plan ($0, no overage charges), which also covers
-# this bucket's storage with its S3 credit.
+# Cost: on CloudFront's flat-rate Free plan since 2026-12-26 ($0, no overage
+# charges), which also covers this bucket's storage with its S3 credit. Without
+# the plan, CloudFront is free up to 10M requests and 1 TB a month.
 
 # AWS's ready-made policies. The Free plan doesn't allow custom ones (ADR-010).
 data "aws_cloudfront_cache_policy" "cached" {
@@ -174,7 +174,7 @@ resource "aws_cloudfront_distribution" "site" {
     cloudfront_default_certificate = true
   }
 
-  # Subscribing to the Free plan in the console attaches the AWS WAF web ACL
+  # Subscribing to the Free plan in the console attached the AWS WAF web ACL
   # the plan requires; Terraform leaves it alone (ADR-010).
   lifecycle {
     ignore_changes = [web_acl_id]

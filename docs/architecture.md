@@ -58,7 +58,7 @@ flowchart LR
 
 ## 2. Containers
 
-The deployable pieces and how they talk. CloudFront is the only way in: it serves the app from a private bucket and signs each `/api/*` request, and the API's own address refuses anything unsigned ([ADR-010](adr/010-cloudfront-hosting.md)). The local dev server forwards `/api/*` through CloudFront too, so development takes the same path.
+The deployable pieces and how they talk. CloudFront is the only way in: it serves the app from a private bucket and signs each `/api/*` request, and the API's own address refuses anything unsigned ([ADR-010](adr/010-cloudfront-hosting.md)). Its firewall checks every request, and for now only counts the suspicious ones. The local dev server forwards `/api/*` through CloudFront too, so development takes the same path.
 
 ```mermaid
 flowchart LR
@@ -69,7 +69,7 @@ flowchart LR
     end
 
     Dev["Vite dev server<br/>local development only"]
-    CF["CloudFront<br/>one HTTPS address"]
+    CF["CloudFront, Free plan<br/>one HTTPS address, firewall that counts"]
 
     subgraph AWS["AWS ap-south-1"]
         S3["Private S3 bucket<br/>app, MediaPipe and model files"]
@@ -220,7 +220,7 @@ flowchart TB
     end
 
     subgraph A["infra/app · destroy freely · applied as liftlens-deploy"]
-        Dist["CloudFront distribution<br/>+ function for the app's page addresses"]
+        Dist["CloudFront distribution<br/>+ function for the app's page addresses<br/>+ firewall (made in the console, not here)"]
         Bucket["Private S3 bucket<br/>the built app"]
         FnUrl["Function URL<br/>AWS_IAM, this distribution only"]
         ApiFn["Lambda liftlens-api<br/>role liftlens-api-role<br/>reserved 2, 10 s, logs kept 7 days"]
@@ -292,7 +292,7 @@ flowchart LR
     end
 
     subgraph Trusted["AWS (trusted)"]
-        Edge["CloudFront<br/>signs /api/* requests"]
+        Edge["CloudFront<br/>firewall counts suspicious requests,<br/>signs /api/* requests"]
         Gate["Function URL<br/>403 unless CloudFront signed it"]
         Verify["Token check<br/>signature, issuer, client, expiry"]
         Validate["Validation<br/>fields, ranges, 2 KB"]
