@@ -1,7 +1,7 @@
 # Next session: one task
 
-**Next: replace AdministratorAccess with a smaller set of permissions** (the last part of M5, in the [backlog](BACKLOG.md))
-Deploys go through GitHub since 2026-12-25, and a pull request shows what it would change in the app stack ([ADR-019](docs/adr/019-compare-the-code-on-a-pull-request.md)). My own sign-in can still do anything in AWS. Decide first: what does my laptop still have to do, now that GitHub applies the app stack?
+**Next: switch to two AWS sign-ins** (the last part of M5, [ADR-020](docs/adr/020-two-aws-sign-ins.md))
+The read-only access for my everyday user is written and tested, and nothing has changed in AWS yet. Follow [the two sign-ins](infra/README.md#reference-the-two-sign-ins) in order: create the admin user, test it, apply the guardrails stack, test the everyday sign-in, and only then take full access away from it.
 
 Also still open: sign in on the live site once and check that my check-ins show up.
 

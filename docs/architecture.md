@@ -198,7 +198,7 @@ Three Terraform roots with different lifecycles. Destroying `app` can never remo
 
 ```mermaid
 flowchart TB
-    subgraph G["infra/guardrails · never destroyed · applied as SSO admin"]
+    subgraph G["infra/guardrails · never destroyed · applied by the admin user"]
         Budget["Budget liftlens-guardrail ($1)"]
         Action["Budget action"]
         Deny["Policy liftlens-deny-all"]
@@ -211,6 +211,7 @@ flowchart TB
         Ops["SNS liftlens-ops-alerts<br/>email only"]
         Kill["Lambda liftlens-kill-switch<br/>reserved 2, logs kept 7 days"]
         State["Private S3 bucket<br/>the app stack's Terraform state"]
+        ReadOnly["Sign-in liftlens-read-only<br/>for my everyday user"]
     end
 
     subgraph D["infra/data · deletion-protected · applied as liftlens-deploy"]
@@ -244,7 +245,7 @@ flowchart TB
 
 ## 6. Identity and access
 
-Who can do what. People sign in with temporary credentials only, and every service role is limited to what it needs. The deploy role is still broad (`AdministratorAccess`); narrowing it is part of M5. GitHub has its own narrow role for the site ([ADR-016](adr/016-publish-the-site-from-github.md)), and two more for planning and applying the app stack ([ADR-018](adr/018-apply-the-app-stack-from-github.md)).
+Who can do what. People sign in with temporary credentials only, and every service role is limited to what it needs. The owner has two sign-ins ([ADR-020](adr/020-two-aws-sign-ins.md)): an everyday user that only reads, without check-ins or accounts, and an admin user for the changes GitHub can't make. The deploy role keeps full access, but only the admin user can switch into it. GitHub has its own narrow role for the site ([ADR-016](adr/016-publish-the-site-from-github.md)), and two more for planning and applying the app stack ([ADR-018](adr/018-apply-the-app-stack-from-github.md)).
 
 ```mermaid
 flowchart LR
@@ -254,7 +255,8 @@ flowchart LR
     end
 
     Owner -- "passkey MFA" --> Root["Root user<br/>account settings only"]
-    Owner -- "SSO + MFA, 4 h" --> Admin["AdministratorAccess<br/>(Identity Center)"]
+    Owner -- "every day: SSO + MFA, 4 h" --> ReadOnly["liftlens-read-only<br/>settings and logs, no user data"]
+    Owner -- "to change something: separate user,<br/>own password + MFA, 4 h" --> Admin["AdministratorAccess<br/>(Identity Center)"]
     Admin -- "AssumeRole, 1 h" --> Deploy["liftlens-deploy<br/>(lockable by budget action)"]
     Admin -- "applies" --> GStack["guardrails stack"]
     Deploy -- "applies" --> DAStack["data + app stacks"]
@@ -504,7 +506,7 @@ sequenceDiagram
 
 ## 15. Deployment
 
-How changes reach AWS. Every pull request and every push to `main` runs the checks on GitHub Actions, with no AWS access. A merge that changes the site also starts `deploy-site`, which builds it and publishes after the owner approves ([ADR-016](adr/016-publish-the-site-from-github.md)). A merge that changes the API or the app's settings starts `deploy-app`, which plans, stops if a permission would change, and applies the exact plan the owner approves ([ADR-018](adr/018-apply-the-app-stack-from-github.md)). Permissions, the data stack and the guardrails stack are still applied from the owner's laptop with SSO, after a reviewed plan. The guardrails stack runs as the SSO admin, so it can still be fixed while the deploy roles are locked. A pull request that touches the app stack also runs `compare-app`, which names what it would change without any AWS access ([ADR-019](adr/019-compare-the-code-on-a-pull-request.md)).
+How changes reach AWS. Every pull request and every push to `main` runs the checks on GitHub Actions, with no AWS access. A merge that changes the site also starts `deploy-site`, which builds it and publishes after the owner approves ([ADR-016](adr/016-publish-the-site-from-github.md)). A merge that changes the API or the app's settings starts `deploy-app`, which plans, stops if a permission would change, and applies the exact plan the owner approves ([ADR-018](adr/018-apply-the-app-stack-from-github.md)). Permissions, the data stack and the guardrails stack are still applied from the owner's laptop, signed in as the admin user ([ADR-020](adr/020-two-aws-sign-ins.md)), after a reviewed plan. The guardrails stack runs as the admin itself and not as `liftlens-deploy`, so it can still be fixed while the deploy roles are locked. A pull request that touches the app stack also runs `compare-app`, which names what it would change without any AWS access ([ADR-019](adr/019-compare-the-code-on-a-pull-request.md)).
 
 ```mermaid
 flowchart LR
@@ -518,7 +520,7 @@ flowchart LR
         Approve -- "15 min role" --> CIPublish["publish<br/>upload to S3, clear CloudFront's cache"]
     end
 
-    subgraph Laptop["Owner's laptop, as liftlens-deploy"]
+    subgraph Laptop["Owner's laptop, signed in as the admin user"]
         Build["backend/api/build.sh<br/>Linux arm64 package"] --> Plan["terraform plan"]
         Plan --> Review{"Owner reviews plan<br/>says yes"}
         Review --> Apply["terraform apply"]

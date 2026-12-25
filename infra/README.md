@@ -17,7 +17,7 @@ Three Terraform roots, each with its own state:
 
 | Root | Manages | Lifecycle | Applied as |
 |---|---|---|---|
-| `guardrails/` | Budget, budget action, deploy role, GitHub's roles ([ADR-016](../docs/adr/016-publish-the-site-from-github.md), [ADR-018](../docs/adr/018-apply-the-app-stack-from-github.md)), alert topic, kill switch, CloudWatch alarms and their email topic, the bucket for the app's state ([ADR-017](../docs/adr/017-app-state-in-s3.md)) | Long-lived; never destroyed with the app | SSO admin (`liftlens` profile), so it stays fixable while the deploy role is locked |
+| `guardrails/` | Budget, budget action, deploy role, GitHub's roles ([ADR-016](../docs/adr/016-publish-the-site-from-github.md), [ADR-018](../docs/adr/018-apply-the-app-stack-from-github.md)), alert topic, kill switch, CloudWatch alarms and their email topic, the bucket for the app's state ([ADR-017](../docs/adr/017-app-state-in-s3.md)), my everyday read-only sign-in ([ADR-020](../docs/adr/020-two-aws-sign-ins.md)) | Long-lived; never destroyed with the app | The admin user (`liftlens-admin` profile), so it stays fixable while the deploy role is locked |
 | `data/` | Measurement table, Cognito user pool and app client | Long-lived; deletion protection on both ([ADR-006](../docs/adr/006-protected-data-stack.md)) | `liftlens-deploy` role |
 | `app/` | API Lambda, Function URL, logs and role (`modules/api`); the app's S3 bucket and CloudFront distribution (`modules/web`) | Can be destroyed and recreated freely, but once the CloudFront pricing plan is on, cancel it first and delete the web ACL it leaves behind, which is billed on its own ([ADR-010](../docs/adr/010-cloudfront-hosting.md)) | `liftlens-deploy` role, which the budget action can lock |
 
@@ -45,7 +45,7 @@ The email alarms publish to their own topic, `liftlens-ops-alerts`, so they can 
 
 ## Troubleshooting
 
-- **Expired sign-in during apply.** `Error: No valid credential sources found` means the 4-hour SSO session expired. Run `aws sso login --profile liftlens` and retry.
+- **Expired sign-in during apply.** `Error: No valid credential sources found` means the 4-hour session expired. Sign in as the admin again ([the two sign-ins](#reference-the-two-sign-ins)) and retry.
 - **"Saved plan is stale".** A failed apply can still write state (for example, lookups only), which invalidates a saved plan. Check the state with `terraform state list`, run `plan` again, review it, then apply the new plan.
 - **No reserved concurrency (fixed).** The account's original Lambda limit of 10 allowed none ([ADR-003](../docs/adr/003-lambda-concurrency-exception.md)); after it was raised (to 400 on 2026-10-10, then 1,000 on 2026-10-15), the kill switch and API each reserve 2.
 - **CloudFront refused with "Your account must be verified before you can add new CloudFront resources".** An account-level block, not a configuration error: AWS Support has to verify the account first (an Account and billing case is free on the Basic plan). The apply stops at the distribution with everything before it already applied, so the API's address is closed to direct calls until the distribution exists. After AWS confirms, plan and apply the app stack again.
@@ -56,7 +56,7 @@ The email alarms publish to their own topic, `liftlens-ops-alerts`, so they can 
 The kill switch does two things, whichever alarm ran it: it sets the app's Lambda concurrency to 0 and disables the CloudFront distribution, so the site is offline too. The email says which alarm fired: the budget (spend over $1) or the flood alarm.
 
 1. Find the cause first: the alarm email, the API's logs, and Cost Explorer for a budget alert.
-2. If it was the budget, the budget action has also attached `liftlens-deny-all` to the deploy role and to GitHub's roles. Detach it as the SSO admin: `aws iam detach-role-policy --role-name liftlens-deploy --policy-arn arn:aws:iam::<account-id>:policy/liftlens-deny-all --profile liftlens`, then the same for `liftlens-github-deploy`, `liftlens-github-plan` and `liftlens-github-apply`.
+2. If it was the budget, the budget action has also attached `liftlens-deny-all` to the deploy role and to GitHub's roles. Sign in as the admin ([the two sign-ins](#reference-the-two-sign-ins)) and detach it: `aws iam detach-role-policy --role-name liftlens-deploy --policy-arn arn:aws:iam::<account-id>:policy/liftlens-deny-all --profile liftlens-admin`, then the same for `liftlens-github-deploy`, `liftlens-github-plan` and `liftlens-github-apply`.
 3. Rebuild the package if `backend/api/build/` is missing (`backend/api/build.sh`), then plan the app stack. The plan should show only two changes: `reserved_concurrent_executions` going from 0 to 2, and `enabled` going from false to true on the distribution. Apply it from the laptop, because GitHub refuses a plan that undoes the kill switch; CloudFront takes a few minutes to come back.
 4. Check: the site loads, and `curl <site_url>/api/measurements` answers 401 (`Missing sign-in token`).
 
@@ -79,7 +79,7 @@ gh secret set SITE_BUCKET --env production --body "$(terraform -chdir=infra/app 
 gh secret set DISTRIBUTION_ID --env production --body "$(terraform -chdir=infra/app output -raw distribution_id)"
 ```
 
-The last two read the app's state from S3, so run `export AWS_PROFILE=liftlens-deploy` first; without a sign-in they would save an empty secret. Rebuilding the app stack changes them, so set them again after that. Recreating the role changes `AWS_ROLE_ID`, the internal ID that the workflow hides from its log.
+The last two read the app's state from S3, so run `export AWS_PROFILE=liftlens` first; without a sign-in they would save an empty secret. Rebuilding the app stack changes them, so set them again after that. Recreating the role changes `AWS_ROLE_ID`, the internal ID that the workflow hides from its log.
 
 ## Reference: letting GitHub change the app stack
 
@@ -101,7 +101,7 @@ gh secret set AWS_ROLE_ID --env production-app --body "$(aws iam get-role --role
 To approve a change:
 
 1. Open the run on GitHub. Its summary names what changes and gives the run's name and the plan's fingerprint.
-2. Read the full plan: `AWS_PROFILE=liftlens-deploy infra/scripts/show-plan.sh <run>`. The fingerprint at the end must match.
+2. Read the full plan: `AWS_PROFILE=liftlens infra/scripts/show-plan.sh <run>`. The fingerprint at the end must match.
 3. Approve `production-app`. If the merge changed the site too, approve this run before the site's.
 
 If the run stopped, its summary has the commands to run here. Afterwards choose "Re-run all jobs", not "Re-run failed jobs", so it makes a new plan. After a failed apply, `show-plan.sh` shows Terraform's full output.
@@ -135,11 +135,62 @@ On another machine, write `backend.hcl` the same way or by hand and run `terrafo
 
 If a run is cut off and leaves the lock behind, the next one says who holds it. Make sure nothing is running, then use `terraform -chdir=infra/app force-unlock <lock-id>`. To undo a bad state, copy an older version of `app/terraform.tfstate` over the current one in S3, then plan before anything else.
 
+## Reference: the two sign-ins
+
+My everyday user only reads; changing anything needs a separate admin user ([ADR-020](../docs/adr/020-two-aws-sign-ins.md)).
+
+| Profile | Signs in as | Use it for |
+|---|---|---|
+| `liftlens` | My everyday user | Plans, logs, alarms, costs, and reading a GitHub plan before approving it |
+| `liftlens-admin` | The admin user | The guardrails stack, undoing the budget lock, anything in the console that changes AWS |
+| `liftlens-deploy` | A role the admin switches into | The data and app stacks |
+
+To change something, sign in as the admin. Open the printed link in a private browser window; a normal one is already signed in as the everyday user.
+
+```sh
+aws sso login --profile liftlens-admin --no-browser
+aws sts get-caller-identity --profile liftlens-admin --query Arn --output text   # must end in the admin's username
+```
+
+Sign out as soon as it's done, and close the private window. The first command signs out both users. The second deletes what it leaves behind: credentials for `liftlens-deploy` that work for up to an hour.
+
+```sh
+aws sso logout
+find ~/.aws/cli/cache -name '*.json' -delete
+aws sso login --profile liftlens
+```
+
+Set up once, in this order, so there's always one sign-in with full access that works:
+
+1. In the IAM Identity Center console, add the admin user. Its email address must be different from the everyday user's. Accept the invitation in a private window, set a password and register MFA.
+2. Under AWS accounts, assign the admin user to the account with the `AdministratorAccess` permission set.
+3. In `~/.aws/config`, add the admin's own session and profile, and set `source_profile = liftlens-admin` under `[profile liftlens-deploy]`:
+
+```ini
+[sso-session liftlens-admin]
+sso_start_url = <the same as in [sso-session liftlens]>
+sso_region = ap-south-1
+sso_registration_scopes = sso:account:access
+
+[profile liftlens-admin]
+sso_session = liftlens-admin
+sso_account_id = <account-id>
+sso_role_name = AdministratorAccess
+region = ap-south-1
+```
+
+4. Sign in as the admin with the commands above. `aws sts get-caller-identity --profile liftlens-deploy` has to work too.
+5. Put `everyday_user` in `infra/guardrails/terraform.tfvars`, then plan and apply the guardrails stack as the admin.
+6. Under `[profile liftlens]`, set `sso_role_name = liftlens-read-only`. Sign in again and check that a plan works and that listing the accounts is refused.
+7. Last, in the console, remove `AdministratorAccess` from the everyday user. Keep the admin user's: AWS deletes the role when nobody has it.
+
+If neither user can get in, sign in as root and assign access again in IAM Identity Center.
+
 ## Reference: running Terraform
 
 ```sh
-aws sso login --profile liftlens
-export AWS_PROFILE=liftlens
+aws sso login --profile liftlens-admin --no-browser   # open the link in a private window
+export AWS_PROFILE=liftlens-admin
 
 cd infra/guardrails   # or infra/data, infra/app with AWS_PROFILE=liftlens-deploy
 terraform init                    # infra/app also needs -backend-config=backend.hcl
@@ -147,4 +198,6 @@ terraform plan -out=plan.tfplan   # review every resource
 terraform apply plan.tfplan
 ```
 
-The guardrails root needs `alert_email` in a gitignored `terraform.tfvars`. The app stack's state is in S3; the guardrails and data stacks keep theirs on my laptop (gitignored).
+Only to look, `AWS_PROFILE=liftlens terraform plan -lock=false` is enough: the everyday sign-in can't write the lock that a plan of the app stack normally takes.
+
+The guardrails root needs `alert_email` and `everyday_user` in a gitignored `terraform.tfvars`. The app stack's state is in S3; the guardrails and data stacks keep theirs on my laptop (gitignored).

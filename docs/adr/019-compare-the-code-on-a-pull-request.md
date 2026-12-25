@@ -1,6 +1,6 @@
 # ADR-019: Compare the code on a pull request, without AWS access
 
-- Status: Accepted. The first run comes with its own pull request
+- Status: Accepted. First run on 2026-12-25, on its own pull request
 - Date: 2026-12-25
 
 ## Scenario
@@ -48,5 +48,7 @@ Checked on 2026-12-25:
 - On the merge that GitHub applied the same day, it names the same function and the same package change as the real plan did.
 - On the `custom-domain` branch, which is meant to change nothing until a domain is set, it finds no difference and lists the edited code.
 - The tests found two gaps before this was finished. Caching the API's answers looked like no change, because the provider doesn't let a test fill in a cache policy's ID. That's why step 5 exists. An unset list and an empty one looked different, and they mean the same.
+
+- The first run on GitHub took 35 seconds and found no difference, which was right: that pull request didn't touch the app. Its public log had no private values. It hasn't had a real difference to show on GitHub yet.
 
 What it can't see: whether AWS would update something or delete and recreate it, changes made in AWS by hand, and the data and guardrails stacks. An edit can also hide behind another one to a setting with the same name in the same resource, such as the second of two origins.
