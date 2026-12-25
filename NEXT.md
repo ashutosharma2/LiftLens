@@ -1,11 +1,7 @@
 # Next session: one task
 
-**Next: the first run that changes the app stack from GitHub** ([ADR-018](docs/adr/018-apply-the-app-stack-from-github.md))
-The environment, the two roles and the settings are in place since 2026-12-25. The merge starts the first run, with one real change: the tidier API package.
-
-1. Read the run's summary on GitHub, then the full plan with `infra/scripts/show-plan.sh`, and compare the fingerprints.
-2. Approve `production-app`, then check the live site and read the public log as a stranger would.
-3. Then step 3 of [ADR-016](docs/adr/016-publish-the-site-from-github.md): show the plan on the pull request.
+**Next: show the plan on the pull request** (step 3 of [ADR-016](docs/adr/016-publish-the-site-from-github.md))
+GitHub publishes the site and applies the app stack, both after my approval, since 2026-12-25 ([ADR-018](docs/adr/018-apply-the-app-stack-from-github.md)). What's missing is seeing what a change would do before I merge it. Decide first: a pull request can change the workflow and the scripts that run in it, so what may its role read, and who may start it?
 
 Also still open: sign in on the live site once and check that my check-ins show up.
 

@@ -229,7 +229,7 @@ flowchart TB
     Budget --> Action -- "attaches" --> Deny -- "locks" --> DeployRole
     Deny -- "locks" --> GhRole
     Deny -- "locks" --> GhApp
-    GhApp -. "reads the state,<br/>saves plans" .-> State
+    GhApp -- "reads the state,<br/>saves plans" --> State
     Flood --> SNS
     Flood --> Ops
     Alarms --> Ops
@@ -244,7 +244,7 @@ flowchart TB
 
 ## 6. Identity and access
 
-Who can do what. People sign in with temporary credentials only, and every service role is limited to what it needs. The deploy role is still broad (`AdministratorAccess`); narrowing it is part of M5. GitHub has its own narrow role for the site ([ADR-016](adr/016-publish-the-site-from-github.md)), and two more for planning and applying the app stack, which the first run will use ([ADR-018](adr/018-apply-the-app-stack-from-github.md)).
+Who can do what. People sign in with temporary credentials only, and every service role is limited to what it needs. The deploy role is still broad (`AdministratorAccess`); narrowing it is part of M5. GitHub has its own narrow role for the site ([ADR-016](adr/016-publish-the-site-from-github.md)), and two more for planning and applying the app stack ([ADR-018](adr/018-apply-the-app-stack-from-github.md)).
 
 ```mermaid
 flowchart LR
@@ -259,8 +259,8 @@ flowchart LR
     Admin -- "applies" --> GStack["guardrails stack"]
     Deploy -- "applies" --> DAStack["data + app stacks"]
     CI["GitHub Actions<br/>jobs from main only"] -- "approved, 15 min" --> GhDeploy["liftlens-github-deploy<br/>site files + cache only"]
-    CI -. "from main, before approval" .-> GhPlan["liftlens-github-plan<br/>reads the app's settings"]
-    CI -. "approved plan, 30 min" .-> GhApply["liftlens-github-apply<br/>changes settings, never permissions"]
+    CI -- "from main, before approval" --> GhPlan["liftlens-github-plan<br/>reads the app's settings"]
+    CI -- "approved plan, 30 min" --> GhApply["liftlens-github-apply<br/>changes settings, never permissions"]
 
     AppUser -- "email + password (SRP)" --> Pool["Cognito"]
     Pool -- "ID token (1 h)" --> AppUser
@@ -504,7 +504,7 @@ sequenceDiagram
 
 ## 15. Deployment
 
-How changes reach AWS. Every pull request and every push to `main` runs the checks on GitHub Actions, with no AWS access. A merge that changes the site also starts `deploy-site`, which builds it and publishes after the owner approves ([ADR-016](adr/016-publish-the-site-from-github.md)). The API and infrastructure are still deployed from the owner's laptop with SSO, and every apply follows a reviewed plan. The guardrails stack is applied as the SSO admin instead, so it can still be fixed while the deploy roles are locked. The dashed part is written but not running yet: `deploy-app` plans the app stack, stops if a permission would change, and applies the plan the owner approves ([ADR-018](adr/018-apply-the-app-stack-from-github.md)).
+How changes reach AWS. Every pull request and every push to `main` runs the checks on GitHub Actions, with no AWS access. A merge that changes the site also starts `deploy-site`, which builds it and publishes after the owner approves ([ADR-016](adr/016-publish-the-site-from-github.md)). A merge that changes the API or the app's settings starts `deploy-app`, which plans, stops if a permission would change, and applies the exact plan the owner approves ([ADR-018](adr/018-apply-the-app-stack-from-github.md)). Permissions, the data stack and the guardrails stack are still applied from the owner's laptop with SSO, after a reviewed plan. The guardrails stack runs as the SSO admin, so it can still be fixed while the deploy roles are locked. Showing the plan on the pull request comes next.
 
 ```mermaid
 flowchart LR
@@ -523,20 +523,17 @@ flowchart LR
     end
 
     Merge -- "site" --> CIBuild
-    Merge -- "API or infrastructure" --> Build
+    Merge -- "permissions, data,<br/>guardrails" --> Build
     CIPublish --> Smoke["Smoke test<br/>pages load, 401 without token, real sign-in"]
     Apply --> Smoke
 
     subgraph App["GitHub Actions, deploy-app"]
-        AppPlan["test, build, plan<br/>log names only what changes"] -.-> Gate{"Permissions, new or<br/>deleted resources?"}
-        Gate -. "no" .-> AppApprove{"Owner reads the plan,<br/>approves production-app"}
-        AppApprove -. "30 min role" .-> AppApply["apply that exact plan"]
+        AppPlan["test, build, plan<br/>log names only what changes"] --> Gate{"Permissions, new or<br/>deleted resources?"}
+        Gate -- "no" --> AppApprove{"Owner reads the plan,<br/>approves production-app"}
+        AppApprove -- "30 min role" --> AppApply["apply that exact plan"]
     end
 
-    Merge -. "API or app settings" .-> AppPlan
-    Gate -. "yes: stop" .-> Build
-    AppApply -.-> Smoke
-
-    class AppPlan,Gate,AppApprove,AppApply planned
-    classDef planned stroke-dasharray: 5 5
+    Merge -- "API or app settings" --> AppPlan
+    Gate -- "yes: stop" --> Build
+    AppApply --> Smoke
 ```
