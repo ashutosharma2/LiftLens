@@ -127,11 +127,13 @@ def laptop_steps(addresses):
         "```sh",
         "git switch main && git pull",
         "backend/api/build.sh",
+        "aws sso login --profile liftlens-admin --no-browser   # open the link in a private window",
         "export AWS_PROFILE=liftlens-deploy",
         f"terraform -chdir=infra/app plan {targets} -out=laptop.tfplan",
         "terraform -chdir=infra/app apply laptop.tfplan",
         "```",
         "",
+        "Sign out as the admin (infra/README.md, the two sign-ins).",
         'Then choose "Re-run all jobs" here, which makes a new plan for the rest.',
     ]
 

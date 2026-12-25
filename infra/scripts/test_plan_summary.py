@@ -132,6 +132,12 @@ def test_one_forbidden_change_stops_the_allowed_ones_too():
     assert "-target='module.app.aws_lambda_function.this'" not in text
 
 
+def test_the_laptop_steps_sign_in_as_the_admin_first():
+    text, _ = summarize(plan(resource("aws_iam_role_policy", {"policy": "a"}, {"policy": "b"})))
+    assert "aws sso login --profile liftlens-admin" in text
+    assert text.index("aws sso login") < text.index("terraform") < text.index("Sign out")
+
+
 def test_unchanged_and_read_resources_are_left_out():
     quiet = resource("aws_iam_role", {"a": 1}, {"a": 1}, ["no-op"])
     lookup = resource("aws_iam_policy_document", None, {"a": 1}, ["read"])

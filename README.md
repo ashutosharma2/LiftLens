@@ -33,7 +33,7 @@ You're only ever compared with yourself. There's no "ideal body" and no comparis
 | M2 Auth, API, data | ✅ | Cognito sign-up, DynamoDB, measurements API live and smoke-tested |
 | M3 Frontend | ✅ | Sign-in, guided capture with a live pose guide, measuring on the device, save, history with trend; photo checks, three-photo check-ins and a noise band calibrated on fresh photos; a poster for every check-in |
 | M4 Deploy | ⏳ | Live on CloudFront: the app from a private S3 bucket, the API behind `/api/*` and closed to everything else, a Content Security Policy. A full check-in worked on an iPhone in Chrome on 2026-12-21. Left: the Free plan subscription, a readable address, and a look at the posters and the figure on a phone |
-| M5 CI/CD | ⏳ | Tests and checks run on every pull request. Since 2026-12-25 GitHub also publishes the site and applies the app stack, each after a merge and my approval. A pull request shows what it would change in the app stack. Next: a smaller set of permissions for my laptop |
+| M5 CI/CD | ✅ | Tests and checks run on every pull request, which also shows what it would change in the app stack. Since 2026-12-25 GitHub publishes the site and applies the app stack, each after a merge and my approval. My everyday AWS sign-in only reads since 2026-12-26 |
 | M6 Portfolio finish | | Screenshots, cost write-up |
 
 ## Architecture
@@ -108,6 +108,7 @@ The kill switch finds app resources by tag (`Project=LiftLens`, `Stack=app`), so
 | [017](docs/adr/017-app-state-in-s3.md) | Keep the app stack's Terraform state in S3 | GitHub needs it to plan the app stack, and it can't be public |
 | [018](docs/adr/018-apply-the-app-stack-from-github.md) | Plan and apply the app stack from GitHub, except permissions | The public log only names what changes, I approve one exact plan, and GitHub can't give itself more access |
 | [019](docs/adr/019-compare-the-code-on-a-pull-request.md) | Compare the code on a pull request, without AWS access | A pull request can edit the scripts it runs, so the safe amount of access is none |
+| [020](docs/adr/020-two-aws-sign-ins.md) | Two AWS sign-ins, and the everyday one only reads | After one sign-in, any program on the laptop can use every role that user has |
 
 ## Repository layout
 
@@ -162,7 +163,7 @@ frontend/scripts/fetch-model.sh
 The app signs in against the deployed user pool, and the dev server forwards `/api/*` to the deployed API. Once the data and app stacks exist (see Deploying), write the settings it needs into the gitignored `frontend/.env.local`, then start it:
 
 ```sh
-AWS_PROFILE=liftlens-deploy frontend/scripts/write-env.sh
+AWS_PROFILE=liftlens frontend/scripts/write-env.sh
 (cd frontend && npm run dev)
 ```
 
@@ -172,27 +173,31 @@ AWS_PROFILE=liftlens-deploy frontend/scripts/write-env.sh
 
 Infrastructure is deployed with Terraform from your machine. You sign in through AWS IAM Identity Center, so there are no access keys. Every apply uses a saved plan that has been reviewed first. The site itself is published by GitHub after a merge and an approval ([ADR-016](docs/adr/016-publish-the-site-from-github.md)); `frontend/scripts/deploy.sh`, further down, does the same by hand.
 
-Two AWS CLI profiles are used:
+Three AWS CLI profiles are used ([ADR-020](docs/adr/020-two-aws-sign-ins.md)):
 
-- `liftlens`: your SSO sign-in.
-- `liftlens-deploy`: assumes the `liftlens-deploy` role that the guardrails stack creates. It's the role the budget action locks if spending passes $1.
+- `liftlens`: the everyday sign-in. It only reads, and can't see check-ins or accounts.
+- `liftlens-admin`: a separate admin user, signed in only to change something.
+- `liftlens-deploy`: a role that only the admin can switch into. It's the one the budget action locks if spending passes $1.
 
 ```ini
 # ~/.aws/config
 [profile liftlens-deploy]
 role_arn = arn:aws:iam::<account-id>:role/liftlens-deploy
-source_profile = liftlens
+source_profile = liftlens-admin
 region = ap-south-1
 ```
 
-The guardrails stack is always applied with the SSO profile, so it stays fixable even while the deploy role is locked:
+Setting up both sign-ins, and signing out as the admin, is in [infra/README.md](infra/README.md#reference-the-two-sign-ins).
+
+The guardrails stack is always applied as the admin, so it stays fixable even while the deploy role is locked:
 
 ```sh
-aws sso login --profile liftlens
-echo 'alert_email = "you@example.com"' > infra/guardrails/terraform.tfvars   # gitignored
-AWS_PROFILE=liftlens terraform -chdir=infra/guardrails init
-AWS_PROFILE=liftlens terraform -chdir=infra/guardrails plan -out=guardrails.tfplan   # review every resource
-AWS_PROFILE=liftlens terraform -chdir=infra/guardrails apply guardrails.tfplan
+aws sso login --profile liftlens-admin --no-browser   # open the link in a private window
+echo 'alert_email = "you@example.com"' > infra/guardrails/terraform.tfvars     # gitignored
+echo 'everyday_user = "your-username"' >> infra/guardrails/terraform.tfvars   # the user that only reads
+AWS_PROFILE=liftlens-admin terraform -chdir=infra/guardrails init
+AWS_PROFILE=liftlens-admin terraform -chdir=infra/guardrails plan -out=guardrails.tfplan   # review every resource
+AWS_PROFILE=liftlens-admin terraform -chdir=infra/guardrails apply guardrails.tfplan
 ```
 
 The data and app stacks are applied with the deploy role, data first, because the app stack looks up the table and user pool:
@@ -211,11 +216,11 @@ AWS_PROFILE=liftlens-deploy terraform -chdir=infra/app apply app.tfplan
 Then build the site and publish it to the bucket behind CloudFront. The deploy script downloads the pose model if it's missing, and stops if the build is incomplete:
 
 ```sh
-AWS_PROFILE=liftlens-deploy frontend/scripts/write-env.sh
+AWS_PROFILE=liftlens frontend/scripts/write-env.sh
 AWS_PROFILE=liftlens-deploy frontend/scripts/deploy.sh
 ```
 
-If an apply fails with "No valid credential sources found", the SSO session has expired: run `aws sso login --profile liftlens` again. More fixes are in [infra/README.md](infra/README.md#troubleshooting).
+If an apply fails with "No valid credential sources found", the session has expired: sign in again with the same profile (`liftlens-deploy` uses `liftlens-admin`). More fixes are in [infra/README.md](infra/README.md#troubleshooting).
 
 ## Cost
 

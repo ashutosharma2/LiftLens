@@ -40,7 +40,7 @@
 - [x] M5: move the app stack's state to S3 (ADR-017). Done on 2026-12-25
 - [x] M5: plan and apply the app stack from GitHub (ADR-018). First run on 2026-12-25. Decided on 2026-12-25: the public log names the resources and settings that change but never their values, and the full plan stays in the private state bucket. If a plan changes permissions the run stops, I apply those from my laptop, and then re-run it. Removing a permission takes two merges: the code that uses it goes first
 - [x] M5: show on the pull request what it would change in the app stack (ADR-019). Decided on 2026-12-25: compare the code with no AWS access, instead of a real plan with a role that only reads
-- [ ] M5: replace the AdministratorAccess permission set with a custom least-privilege set built from the actions Terraform actually used (CloudTrail)
+- [x] M5: replace full access for my everyday sign-in (ADR-020). Done on 2026-12-26. Decided on 2026-12-26: two sign-ins, instead of a custom list of actions. The everyday one only reads and can't see check-ins or accounts; a separate admin user makes the changes GitHub can't.
 - [ ] Find end-sem exam dates and shift milestones
 - [ ] Measure more muscle groups on the body map (later version); needs a method that's reliable from photos before anything is shown
 - [ ] Compare any two check-ins with a verdict: the API scores each one against the baseline and the one before it only, so the Progress page shows other pairs without one (ADR-011)

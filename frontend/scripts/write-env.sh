@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Writes frontend/.env.local from the deployed Terraform stacks.
-# Usage (from the repo root): AWS_PROFILE=liftlens-deploy frontend/scripts/write-env.sh
+# Usage (from the repo root): AWS_PROFILE=liftlens frontend/scripts/write-env.sh
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"

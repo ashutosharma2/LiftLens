@@ -2,7 +2,7 @@
 
 Scenario, Obstacle, Action, Result, Troubleshooting. This is how LiftLens was planned and built, the decisions behind it, and what went wrong along the way. The detailed reasoning for each decision is in the [ADRs](adr/).
 
-**Status:** in progress. Cost guardrails (M0), the measurement engine (M1), the backend (M2) and the browser app (M3) are done. The app is live on CloudFront (M4), and I've done a full check-in with it on my iPhone; what's left there is a flat-rate plan to subscribe to and a readable address. Every pull request is tested automatically (the start of M5), and deploying from GitHub comes next.
+**Status:** in progress. Cost guardrails (M0), the measurement engine (M1), the backend (M2) and the browser app (M3) are done. The app is live on CloudFront (M4), and I've done a full check-in with it on my iPhone; what's left there is a flat-rate plan to subscribe to and a readable address. GitHub tests every pull request and deploys what I approve, and my everyday AWS sign-in only reads (M5).
 
 ---
 
@@ -112,7 +112,7 @@ My first instinct was to run the pose model in a Lambda. When I weighed it prope
 ### 12. Tested every change automatically
 
 - Every pull request and every push to `main` runs the frontend tests, lint and build, the Python test suites and Terraform's format and validation checks on GitHub Actions.
-- Started with checks only, on purpose. The workflow has read-only access to the repo and no AWS credentials, so even a broken or tampered workflow can't change anything. Plan and apply in CI wait for M4, because the repo is public, Actions logs are public too, and a printed plan would show ARNs containing the account ID.
+- Started with checks only, on purpose. The workflow has read-only access to the repo and no AWS credentials, so even a broken or tampered workflow can't change anything. Plan and apply in CI came later (section 17), because the repo is public, Actions logs are public too, and a printed plan would show ARNs containing the account ID.
 - Pinned each third-party action to an exact commit instead of a version tag, which can be moved to different code, and skipped a release that was only five days old.
 
 ### 13. Let a flood stop the app, and tested it for real
@@ -146,9 +146,17 @@ My first instinct was to run the pose model in a Lambda. When I weighed it prope
 - Kept photos that are still off. The server leaves the check-in out of progress and says which angle was the problem.
 - Stored each side's numbers with every photo, and planned a set of photos at fixed arm angles to find out whether those check-ins can be corrected and counted later.
 
-### 17. Documented as I went
+### 17. Handed deploys to GitHub, and shrank my own access
 
-A system-design doc (requirements, capacity check, failure modes, threat model and the risks I accept), fourteen ADRs, an API contract, a scoring document, 15 architecture diagrams that mark what's built and what's planned, and a README.
+- Moved deploys off my laptop. After a merge, GitHub publishes the site ([ADR-016](adr/016-publish-the-site-from-github.md)) and applies the app stack ([ADR-018](adr/018-apply-the-app-stack-from-github.md)), but only once I've approved that exact build or plan. It signs in to AWS for a few minutes at a time, with no stored key.
+- Gave GitHub's roles hard limits. They can't change permissions: a plan that would do that stops, and I apply that part myself. The budget lock covers them too.
+- Kept the public logs clean. They name what changes and never show a value; the full plan stays in a private bucket, and I check its fingerprint before approving.
+- Showed on each pull request what it would change in the app stack, with no AWS access at all ([ADR-019](adr/019-compare-the-code-on-a-pull-request.md)). A pull request can edit the scripts it runs, so there's nothing for it to leak.
+- Looked up what I had used my own access for. It could use 475 services and had touched 31, and the only repeated jobs were ones GitHub does now. So my everyday sign-in only reads, without check-ins or accounts, and changes need a separate admin user ([ADR-020](adr/020-two-aws-sign-ins.md)).
+
+### 18. Documented as I went
+
+A system-design doc (requirements, capacity check, failure modes, threat model and the risks I accept), nineteen ADRs, an API contract, a scoring document, 15 architecture diagrams that mark what's built and what's planned, and a README.
 
 ## R: Results
 
@@ -159,11 +167,12 @@ A system-design doc (requirements, capacity check, failure modes, threat model a
   - A new outline method turned impossible readings in a cluttered room (0.64 to 1.08) into plausible ones (1.61 to 1.90), and each method keeps its own baseline so a method change never shows up as fake progress.
   - Every score shows its formula, its inputs and a one-sentence explanation.
   - The noise band comes from fresh repeat photos, and a change that looked better on old photos (a lower waist row) was rejected when it failed on new ones.
-- **Tested:** 209 TypeScript tests and 145 Python tests, run automatically on every pull request (the two photo parity tests skip there, since photos are never committed). The security tests include forged signatures, an edited user ID and expired tokens, and every validation rule in the API contract has a test.
+- **Tested:** 209 TypeScript tests and 228 Python tests, run automatically on every pull request (the two photo parity tests skip there, since photos are never committed). The security tests include forged signatures, an edited user ID and expired tokens, and every validation rule in the API contract has a test.
 - **Live app:** the site loads from CloudFront, and the API answers only requests that come through it. A stranger can sign up with a verified email, save a measurement and read their history. The stored item holds exactly the ten designed fields: no photo, no email, no score. After the first (cold) request of about 1.5 to 2 seconds, requests take 1 to 19 ms.
 - **The whole chain works in a real browser:** the same photo measured 1.785 in the Python reference and 1.78 in the browser. A second check-in from the same session was correctly reported as "no clear change", and the camera light goes off as soon as the photo is taken.
 - **Alarms that act:** a burst of 1,300 requests stopped the API within 2 minutes. The 20 requests sent afterwards were refused and counted as throttles, not billed invocations, so a flood now costs about nothing.
-- **Decisions on record:** fourteen ADRs, each with the alternatives I rejected and why.
+- **Deploys I approve, not run:** the first site release from GitHub was live 34 seconds after my approval, and all 255 files matched a separate build. The first API change took 54 seconds, and AWS runs exactly the package I approved.
+- **Decisions on record:** nineteen ADRs, each with the alternatives I rejected and why.
 
 ## T: Troubleshooting
 
@@ -205,6 +214,26 @@ Each entry gives the problem, its root cause, the fix, and what I took away from
 - *Problem:* reserved concurrency had been impossible with a limit of 10 ([ADR-003](adr/003-lambda-concurrency-exception.md)).
 - *Cause:* the limit was raised to 400 (and later to the 1,000 originally requested), so reservations became possible, but the account-wide cap of 10 that had been limiting spend disappeared with it.
 - *Fix:* reserved 2 for the kill switch (so it can always run) and 2 for the API (now the real cap on how fast junk requests can spend).
+
+### Deploying from GitHub and AWS access
+
+**The same code gave two different packages.**
+- *Problem:* the API package built on my laptop didn't match the one GitHub would build.
+- *Cause:* two libraries weren't pinned to a version, and one file named the Python that had built it. Every switch between the two would have looked like a change to deploy.
+- *Fix:* pinned every library and removed whatever depends on the machine. The build now prints a fingerprint, and it's the same in both places.
+- *Lesson:* build it twice in different places before trusting that a plan shows only real changes.
+
+**A check said "no change" when I added a permission.**
+- *Problem:* the comparison on a pull request missed a new permission on the API's role.
+- *Cause:* the policy mentions an address that Terraform only knows after creating something, so it left the whole policy blank in both versions, and blank equals blank.
+- *Fix:* gave every address a fixed made-up value, and listed any edited setting that shows no effect, so I read it myself.
+- *Lesson:* a check that can miss something has to say what it couldn't see.
+
+**I signed in as the admin, and the terminal was still the everyday user.**
+- *Problem:* after two sign-ins for the new admin user, AWS still answered with my everyday name.
+- *Cause:* AWS's records showed that my everyday user had approved both requests, most likely in a browser window that was already signed in. The command line also keeps access it fetched earlier, which would have hidden a correct sign-in.
+- *Fix:* pasted the link into the private window where the admin was signed in, and deleted the old copies. The steps now include both.
+- *Lesson:* ask AWS who you are before changing anything. "Signed in" doesn't say as whom.
 
 ### Local tooling
 
