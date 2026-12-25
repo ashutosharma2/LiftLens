@@ -13,6 +13,11 @@ output "guardrail_topic_arn" {
   value       = aws_sns_topic.guardrail.arn
 }
 
+output "state_bucket" {
+  description = "Holds the app stack's Terraform state. Goes in infra/app/backend.hcl, which isn't committed."
+  value       = aws_s3_bucket.state.id
+}
+
 output "kill_switch_function_name" {
   description = "Invoke manually to test the kill switch."
   value       = aws_lambda_function.kill_switch.function_name
