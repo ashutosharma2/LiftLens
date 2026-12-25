@@ -1,13 +1,11 @@
 # Next session: one task
 
 **In progress: publish the site from GitHub** ([ADR-016](docs/adr/016-publish-the-site-from-github.md), step 1 of 3)
-The code is written (2026-12-25) and nothing is switched on. Before its pull request is merged, in this order ([commands](infra/README.md#reference-letting-github-publish-the-site)):
+The approval rule, GitHub's role in AWS and the repo's settings are in place (2026-12-25). What's left:
 
-1. Create the `production` environment on GitHub, with me as the approver.
-2. Sign in to AWS, plan and apply the guardrails stack.
-3. Add the variables and secrets.
-
-Merging then starts the first run, which waits for my approval. Done when the site on CloudFront is one that GitHub published.
+1. Merge the pull request. That starts the first run.
+2. Approve it on GitHub, under Actions.
+3. Check that the site on CloudFront is the one GitHub published, and that it still signs in.
 
 **The new look on my phone, and a storage test for photo posters**
 Step 1 of [ADR-014](docs/adr/014-posters-and-a-plain-app.md) is built (2026-12-22): a poster for every check-in, made from its two measured widths, and a plain app around it. It has been on the live site since the same day, but the signed-in pages have only been seen on the laptop.

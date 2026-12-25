@@ -56,7 +56,7 @@ The email alarms publish to their own topic, `liftlens-ops-alerts`, so they can 
 The kill switch does two things, whichever alarm ran it: it sets the app's Lambda concurrency to 0 and disables the CloudFront distribution, so the site is offline too. The email says which alarm fired: the budget (spend over $1) or the flood alarm.
 
 1. Find the cause first: the alarm email, the API's logs, and Cost Explorer for a budget alert.
-2. If it was the budget, the budget action has also attached `liftlens-deny-all` to the deploy role, and to GitHub's role once that exists. Detach it as the SSO admin: `aws iam detach-role-policy --role-name liftlens-deploy --policy-arn arn:aws:iam::<account-id>:policy/liftlens-deny-all --profile liftlens`, then the same with `--role-name liftlens-github-deploy`.
+2. If it was the budget, the budget action has also attached `liftlens-deny-all` to the deploy role and to GitHub's role. Detach it as the SSO admin: `aws iam detach-role-policy --role-name liftlens-deploy --policy-arn arn:aws:iam::<account-id>:policy/liftlens-deny-all --profile liftlens`, then the same with `--role-name liftlens-github-deploy`.
 3. Rebuild the package if `backend/api/build/` is missing (`backend/api/build.sh`), then plan the app stack. The plan should show only two changes: `reserved_concurrent_executions` going from 0 to 2, and `enabled` going from false to true on the distribution. Apply it; CloudFront takes a few minutes to come back.
 4. Check: the site loads, and `curl <site_url>/api/measurements` answers 401 (`Missing sign-in token`).
 

@@ -1,6 +1,6 @@
 # ADR-016: Publish the site from GitHub, one step at a time
 
-- Status: Accepted. Step 1 of 3 written, nothing applied yet
+- Status: Accepted. Step 1 of 3 set up on 2026-12-25, waiting for its first run
 - Date: 2026-12-25
 
 ## Scenario
@@ -57,6 +57,12 @@ Checked on 2026-12-25, without AWS:
 - The model script refused a changed file and a download with the wrong fingerprint.
 - With Terraform's mock provider, the role has exactly the four permissions above, the lock covers both roles, and a looser rule about who may use the role fails the test.
 
-Not tested yet: the real sign-in from GitHub to AWS, the approval, and a real publish.
+Set up the same day, in the order the obstacles call for: the approval rule on GitHub, then the role and the wider budget lock in AWS (3 added, 2 changed), then the settings. Read back afterwards:
+
+- The `production` environment has me as its only approver, accepts `main` only, and gives administrators no way around it.
+- AWS's policy simulator gave the expected answer for all 20 checks. The role can upload, delete, list and clear the cache. It can't read check-ins, users or logs, change permissions, replace the API's code, or touch another account's bucket or an untagged distribution.
+- The budget action lists both roles and is on standby.
+
+Not tested yet: the real sign-in from GitHub to AWS, the approval, and a real publish. The first merge tests all three.
 
 What the approval still has to catch: whoever controls the site's files controls the sign-in page. In step 2 the same goes for the API's code, which can read check-ins even though GitHub's role can't.
