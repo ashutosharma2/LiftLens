@@ -1,11 +1,12 @@
 # Next session: one task
 
-**Next: GitHub plans and applies the app stack** ([ADR-016](docs/adr/016-publish-the-site-from-github.md), second half of step 2)
-Publishing the site from GitHub works, and the app stack's state is in S3 ([ADR-017](docs/adr/017-app-state-in-s3.md)), both since 2026-12-25. What to build:
+**Next: turn on planning and applying the app stack from GitHub** ([ADR-018](docs/adr/018-apply-the-app-stack-from-github.md))
+The code is written and tested without changing AWS (2026-12-25). What's left, in this order ([steps](infra/README.md#reference-letting-github-change-the-app-stack)):
 
-1. After a merge that changes the app stack, GitHub plans it. The public log names the resources and settings that change, never their values; the full plan goes to the private state bucket.
-2. If the plan changes permissions, the run stops. I apply those from my laptop, then re-run it.
-3. I read the plan and approve; GitHub applies exactly that plan.
+1. Create the `production-app` environment on GitHub.
+2. Plan and apply the guardrails stack: two roles, and the budget lock on both.
+3. Set the five secrets.
+4. Merge. The first run has one real change, the tidier API package. Read its plan, approve it, and read the public log as a stranger would.
 
 Also still open: sign in on the live site once and check that my check-ins show up.
 

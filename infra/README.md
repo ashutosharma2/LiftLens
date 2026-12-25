@@ -17,7 +17,7 @@ Three Terraform roots, each with its own state:
 
 | Root | Manages | Lifecycle | Applied as |
 |---|---|---|---|
-| `guardrails/` | Budget, budget action, deploy role, GitHub's role ([ADR-016](../docs/adr/016-publish-the-site-from-github.md)), alert topic, kill switch, CloudWatch alarms and their email topic, the bucket for the app's state ([ADR-017](../docs/adr/017-app-state-in-s3.md)) | Long-lived; never destroyed with the app | SSO admin (`liftlens` profile), so it stays fixable while the deploy role is locked |
+| `guardrails/` | Budget, budget action, deploy role, GitHub's roles ([ADR-016](../docs/adr/016-publish-the-site-from-github.md), [ADR-018](../docs/adr/018-apply-the-app-stack-from-github.md)), alert topic, kill switch, CloudWatch alarms and their email topic, the bucket for the app's state ([ADR-017](../docs/adr/017-app-state-in-s3.md)) | Long-lived; never destroyed with the app | SSO admin (`liftlens` profile), so it stays fixable while the deploy role is locked |
 | `data/` | Measurement table, Cognito user pool and app client | Long-lived; deletion protection on both ([ADR-006](../docs/adr/006-protected-data-stack.md)) | `liftlens-deploy` role |
 | `app/` | API Lambda, Function URL, logs and role (`modules/api`); the app's S3 bucket and CloudFront distribution (`modules/web`) | Can be destroyed and recreated freely, but once the CloudFront pricing plan is on, cancel it first and delete the web ACL it leaves behind, which is billed on its own ([ADR-010](../docs/adr/010-cloudfront-hosting.md)) | `liftlens-deploy` role, which the budget action can lock |
 
@@ -56,8 +56,8 @@ The email alarms publish to their own topic, `liftlens-ops-alerts`, so they can 
 The kill switch does two things, whichever alarm ran it: it sets the app's Lambda concurrency to 0 and disables the CloudFront distribution, so the site is offline too. The email says which alarm fired: the budget (spend over $1) or the flood alarm.
 
 1. Find the cause first: the alarm email, the API's logs, and Cost Explorer for a budget alert.
-2. If it was the budget, the budget action has also attached `liftlens-deny-all` to the deploy role and to GitHub's role. Detach it as the SSO admin: `aws iam detach-role-policy --role-name liftlens-deploy --policy-arn arn:aws:iam::<account-id>:policy/liftlens-deny-all --profile liftlens`, then the same with `--role-name liftlens-github-deploy`.
-3. Rebuild the package if `backend/api/build/` is missing (`backend/api/build.sh`), then plan the app stack. The plan should show only two changes: `reserved_concurrent_executions` going from 0 to 2, and `enabled` going from false to true on the distribution. Apply it; CloudFront takes a few minutes to come back.
+2. If it was the budget, the budget action has also attached `liftlens-deny-all` to the deploy role and to GitHub's roles. Detach it as the SSO admin: `aws iam detach-role-policy --role-name liftlens-deploy --policy-arn arn:aws:iam::<account-id>:policy/liftlens-deny-all --profile liftlens`, then the same for `liftlens-github-deploy`, `liftlens-github-plan` and `liftlens-github-apply`.
+3. Rebuild the package if `backend/api/build/` is missing (`backend/api/build.sh`), then plan the app stack. The plan should show only two changes: `reserved_concurrent_executions` going from 0 to 2, and `enabled` going from false to true on the distribution. Apply it from the laptop, because GitHub refuses a plan that undoes the kill switch; CloudFront takes a few minutes to come back.
 4. Check: the site loads, and `curl <site_url>/api/measurements` answers 401 (`Missing sign-in token`).
 
 The real flood test was on 2026-12-11, before the distribution existed. Disabling CloudFront has only been tested with fakes so far.
@@ -80,6 +80,33 @@ gh secret set DISTRIBUTION_ID --env production --body "$(terraform -chdir=infra/
 ```
 
 The last two read the app's state from S3, so run `export AWS_PROFILE=liftlens-deploy` first; without a sign-in they would save an empty secret. Rebuilding the app stack changes them, so set them again after that. Recreating the role changes `AWS_ROLE_ID`, the internal ID that the workflow hides from its log.
+
+## Reference: letting GitHub change the app stack
+
+Set up once, in this order, before the workflow is merged ([ADR-018](../docs/adr/018-apply-the-app-stack-from-github.md)).
+
+1. In the repo's settings, create the environment `production-app` with the same rules as `production`.
+2. Plan and apply the guardrails stack. It adds the two roles and puts them under the budget lock.
+3. Give the workflow its settings, from the repo root. The first three belong to the repo, because the plan runs before the approval:
+
+```sh
+export AWS_PROFILE=liftlens
+gh secret set STATE_BUCKET --body "$(terraform -chdir=infra/guardrails output -raw state_bucket)"
+gh secret set PLAN_ROLE_ARN --body "$(terraform -chdir=infra/guardrails output -raw github_plan_role_arn)"
+gh secret set PLAN_ROLE_ID --body "$(aws iam get-role --role-name liftlens-github-plan --query Role.RoleId --output text)"
+gh secret set AWS_ROLE_ARN --env production-app --body "$(terraform -chdir=infra/guardrails output -raw github_apply_role_arn)"
+gh secret set AWS_ROLE_ID --env production-app --body "$(aws iam get-role --role-name liftlens-github-apply --query Role.RoleId --output text)"
+```
+
+To approve a change:
+
+1. Open the run on GitHub. Its summary names what changes and gives the run's name and the plan's fingerprint.
+2. Read the full plan: `AWS_PROFILE=liftlens-deploy infra/scripts/show-plan.sh <run>`. The fingerprint at the end must match.
+3. Approve `production-app`. If the merge changed the site too, approve this run before the site's.
+
+If the run stopped, its summary has the commands to run here. Afterwards choose "Re-run all jobs", not "Re-run failed jobs", so it makes a new plan. After a failed apply, `show-plan.sh` shows Terraform's full output.
+
+If the log says AWS changed but the state couldn't be recorded, there's an `errored.tfstate` next to the plan in the state bucket. Don't re-run; download it, check it, and use `terraform state push` from the laptop first.
 
 ## Reference: moving the app state to S3
 

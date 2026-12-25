@@ -25,7 +25,7 @@ My two rules for GitHub's access: a pull request never reads user data, and `mai
 It's built in three steps, and each one works without the next:
 
 1. Publish the site after a merge (this one).
-2. Apply the app stack after a merge. This needs Terraform's state in S3 ([ADR-017](017-app-state-in-s3.md)).
+2. Apply the app stack after a merge. This needs Terraform's state in S3 ([ADR-017](017-app-state-in-s3.md)); how it works is in [ADR-018](018-apply-the-app-stack-from-github.md).
 3. Show the plan on the pull request, with a second role that can only read settings.
 
 For step 1:
