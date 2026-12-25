@@ -39,7 +39,7 @@
 
 **Speed.** Warm requests take 1 to 20 ms on the server. The first request after a quiet spell measured 1.6 to 2 s, inside the 3 s target but without much room.
 
-**History reads grow with history.** A History load reads all of a user's check-ins in one query. Reads cost half a unit per 4 KB, so after about a year of weekly check-ins (52 items, about 36 KB) one load needs the table's full 5 reads a second. DynamoDB keeps up to five minutes of unused capacity as a burst allowance, so occasional loads still succeed; several long histories loaded at once could be refused with a 503. The check-in screen makes this three times worse by loading the whole history once per photo just to read the baseline's arm angle. Both are in the [backlog](../BACKLOG.md).
+**History reads grow with history.** A History load reads all of a user's check-ins in one query. Reads cost half a unit per 4 KB, so after about a year of weekly check-ins (52 items, about 36 KB) one load needs the table's full 5 reads a second. DynamoDB keeps up to five minutes of unused capacity as a burst allowance, so occasional loads still succeed; several long histories loaded at once could be refused with a 503. The app loads the history once per visit, and again after a save, and every screen shares that copy ([ADR-011](adr/011-pages-around-the-score.md)). Reading only recent check-ins is in the [backlog](../BACKLOG.md).
 
 ## 3. Failure modes
 
@@ -52,7 +52,7 @@
 | Sign-in expired | Sent to the sign-in page | ID tokens last an hour and refresh automatically for 30 days |
 | Cognito unavailable | Can't sign in or save | Managed service; wait |
 | Region outage (ap-south-1) | The app is down | Single region by choice; a day down is acceptable |
-| Kill switch fires (spend over $1, or 1,000 requests in 5 minutes) | The API refuses every request (429) | Intended. A budget trip also locks deploys; I restore by hand after finding the cause ([steps](../infra/README.md#restoring-after-the-kill-switch)) |
+| Kill switch fires (spend over $1, or 1,000 requests in 5 minutes) | The whole app is offline: CloudFront is disabled and the API refuses every request | Intended. A budget trip also locks deploys; I restore by hand after finding the cause ([steps](../infra/README.md#restoring-after-the-kill-switch)) |
 | Measuring models fail to load | "The measuring models couldn't load or run on this device…" | Retry on a better connection |
 | A photo can't be trusted | A retake with a message saying how to fix it | [ADR-008](adr/008-capture-checks-and-pose-matching.md) |
 | App and API on different versions | The save is rejected with a 400 that names the problem | The API accepts only the current method and body; deploy the API before the app |
@@ -85,7 +85,7 @@
 | Risk | Impact | Why it's accepted | Revisit |
 |---|---|---|---|
 | No backups | A bug, a bad edit or a regional loss could wipe history that can't be retaken | Backups aren't always-free; the data is numbers only and the users are a few friends | If anyone comes to depend on their history |
-| A slow flood just under the alarm line | At most about $1.40 a month (about 3 requests a second never trips the 1,000-in-5-minutes alarm) | Small, and the $1 budget catches it | M4: the API accepts only requests through CloudFront, checked against the free-tier rules first |
+| A slow flood just under the alarm line | At most about $1.40 a month (about 3 requests a second never trips the 1,000-in-5-minutes alarm) | Small, and the $1 budget catches it. Since M4 the API answers only CloudFront, which shuts its direct address, but a request without a sign-in sent through the site still runs the API for a moment before it's refused | Once the CloudFront Free plan is on: it includes a firewall that can limit requests per IP address |
 | Single region | A regional outage takes the app down | A day down is acceptable | If availability needs change |
 | Terraform state on one laptop | Losing the laptop means importing every resource back into Terraform | S3 has no permanent free tier on this account; remote state is planned with CI | M5 |
 | Broad sign-in permissions | A stolen session could change anything in the account | Sessions are short-lived and there are no long-lived keys; narrowing it is planned | M5 ([backlog](../BACKLOG.md)) |
