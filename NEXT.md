@@ -1,7 +1,7 @@
 # Next session: one task
 
-**Next: show the plan on the pull request** (step 3 of [ADR-016](docs/adr/016-publish-the-site-from-github.md))
-GitHub publishes the site and applies the app stack, both after my approval, since 2026-12-25 ([ADR-018](docs/adr/018-apply-the-app-stack-from-github.md)). What's missing is seeing what a change would do before I merge it. Decide first: a pull request can change the workflow and the scripts that run in it, so what may its role read, and who may start it?
+**Next: replace AdministratorAccess with a smaller set of permissions** (the last part of M5, in the [backlog](BACKLOG.md))
+Deploys go through GitHub since 2026-12-25, and a pull request shows what it would change in the app stack ([ADR-019](docs/adr/019-compare-the-code-on-a-pull-request.md)). My own sign-in can still do anything in AWS. Decide first: what does my laptop still have to do, now that GitHub applies the app stack?
 
 Also still open: sign in on the live site once and check that my check-ins show up.
 

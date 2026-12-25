@@ -108,6 +108,16 @@ If the run stopped, its summary has the commands to run here. Afterwards choose 
 
 If the log says AWS changed but the state couldn't be recorded, there's an `errored.tfstate` next to the plan in the state bucket. Don't re-run; download it, check it, and use `terraform state push` from the laptop first.
 
+## Reference: seeing what a pull request would change
+
+The compare-app workflow shows it on the run's summary page ([ADR-019](../docs/adr/019-compare-the-code-on-a-pull-request.md)). To see it before pushing, commit and run this from the repo root. It needs no AWS sign-in:
+
+```sh
+python3 infra/compare/compare_app.py   # origin/main against HEAD
+```
+
+If it lists a setting under "Read these in the code" because a new resource has no made-up address, add one to `infra/compare/fake_aws.tftest.hcl`.
+
 ## Reference: moving the app state to S3
 
 Done once ([ADR-017](../docs/adr/017-app-state-in-s3.md)), after the guardrails stack has created the bucket. From the repo root:

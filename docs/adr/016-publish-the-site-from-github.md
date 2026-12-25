@@ -1,6 +1,6 @@
 # ADR-016: Publish the site from GitHub, one step at a time
 
-- Status: Accepted. Steps 1 and 2 of 3 are live since 2026-12-25
+- Status: Accepted. Steps 1 and 2 of 3 are live since 2026-12-25; step 3 is built differently, see ADR-019
 - Date: 2026-12-25
 
 ## Scenario
@@ -26,7 +26,7 @@ It's built in three steps, and each one works without the next:
 
 1. Publish the site after a merge (this one).
 2. Apply the app stack after a merge. This needs Terraform's state in S3 ([ADR-017](017-app-state-in-s3.md)); how it works is in [ADR-018](018-apply-the-app-stack-from-github.md).
-3. Show the plan on the pull request, with a second role that can only read settings.
+3. Show the plan on the pull request, with a second role that can only read settings. [ADR-019](019-compare-the-code-on-a-pull-request.md) replaced this: it compares the code and needs no role.
 
 For step 1:
 
