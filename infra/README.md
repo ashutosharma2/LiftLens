@@ -41,7 +41,7 @@ The email alarms publish to their own topic, `liftlens-ops-alerts`, so they can 
 - The guardrails stack is deployed (22 resources) and was tested end to end: a direct invoke of the kill switch, then a message through SNS that triggered it automatically.
 - The alarms were tested on 2026-12-11. The three email alarms, forced into alarm, each sent their email. A real burst of 1,300 requests (705 ran, 595 were refused with a 429) tripped the flood alarm, which stopped the API within 2 minutes of the first request; it was restored with the steps below. Refused requests counted as throttles, not invocations, so they weren't billed.
 - The app stack can be destroyed and rebuilt without touching cost protection or user data.
-- The data stack (3 resources) and app stack (7 resources) are deployed and smoke-tested: sign-up, email confirmation, a saved measurement and the history read back.
+- The data stack (3 resources) and app stack (15 resources, CloudFront and the site bucket included) are deployed and smoke-tested: sign-up, email confirmation, a saved measurement and the history read back, and a full check-in on an iPhone through the live site.
 
 ## Troubleshooting
 
@@ -53,12 +53,14 @@ The email alarms publish to their own topic, `liftlens-ops-alerts`, so they can 
 
 ## Restoring after the kill switch
 
-The kill switch sets the app's Lambda concurrency to 0, so every request gets a 429. The email says which alarm fired: the budget (spend over $1) or the flood alarm.
+The kill switch does two things, whichever alarm ran it: it sets the app's Lambda concurrency to 0 and disables the CloudFront distribution, so the site is offline too. The email says which alarm fired: the budget (spend over $1) or the flood alarm.
 
 1. Find the cause first: the alarm email, the API's logs, and Cost Explorer for a budget alert.
 2. If it was the budget, the budget action has also attached `liftlens-deny-all` to the deploy role. Detach it as the SSO admin: `aws iam detach-role-policy --role-name liftlens-deploy --policy-arn arn:aws:iam::<account-id>:policy/liftlens-deny-all --profile liftlens`.
-3. Rebuild the package if `backend/api/build/` is missing (`backend/api/build.sh`), then plan the app stack. The plan should show only `reserved_concurrent_executions` going from 0 to 2. Apply it.
-4. Check: `curl <site_url>/api/measurements` answers 401 (`Missing sign-in token`) instead of 429. If the budget tripped, the kill switch also disabled the CloudFront distribution: enable it again in the console or by re-applying the app stack.
+3. Rebuild the package if `backend/api/build/` is missing (`backend/api/build.sh`), then plan the app stack. The plan should show only two changes: `reserved_concurrent_executions` going from 0 to 2, and `enabled` going from false to true on the distribution. Apply it; CloudFront takes a few minutes to come back.
+4. Check: the site loads, and `curl <site_url>/api/measurements` answers 401 (`Missing sign-in token`).
+
+The real flood test was on 2026-12-11, before the distribution existed. Disabling CloudFront has only been tested with fakes so far.
 
 ## Reference: running Terraform
 

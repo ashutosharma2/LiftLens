@@ -8,7 +8,7 @@
 - [x] M0.6 ADR-001: Serverless + Terraform (vs FastAPI/Postgres and vs the CDK scaffold)
 
 ## Later
-- [ ] M4: serve the MediaPipe runtime and model files from S3 + CloudFront (copy-models.sh only covers local dev)
+- [x] M4: serve the MediaPipe runtime and model files from S3 + CloudFront (live since 2026-12-16, uploaded by frontend/scripts/deploy.sh)
 - [x] After M3: system-design doc (non-functional requirements decided by Ashu, capacity check, failure modes, threat model, accepted risks) + free CloudWatch alarms on API errors and throttling (docs/system-design.md, infra/guardrails/alarms.tf)
 - [ ] M3: once the browser signs in with SRP, decide whether to keep USER_PASSWORD_AUTH on the app client (currently there for CLI smoke tests)
 - [ ] Consider lowering the API Lambda to 128 MB (peak use 110 MB) after M3 load is known
@@ -23,7 +23,7 @@
 - [x] Waist row at 55% instead of 65% (2026-10-17): validated on a fresh session (2026-12-11) and rejected, 3.78% against 65%'s 3.10% (ADR-009)
 - [ ] Fewer retakes with the full pose model (2026-12-11): same noise as lite, but 3 arms-touching retakes in 28 repeat photos against lite's 6. Costs a bigger download (9.4 MB vs 5.8 MB), a slower measure on phones and a new method version, so a new baseline
 - [ ] A fixed standing spot: distance from the camera and standing off-centre moved the ratio in both calibration sessions. Test a floor mark, or a retake when the shoulder share or position differs from the baseline check-in's, before adding either
-- [ ] History loads read a user's whole history. After about a year of weekly check-ins one load needs the table's full 5 reads a second (docs/system-design.md). Read only recent check-ins or page them. (Done in the redesign, ADR-011: one load per visit, shared by every screen, instead of one per photo. The call count in docs/system-design.md still has the old number)
+- [ ] History loads read a user's whole history. After about a year of weekly check-ins one load needs the table's full 5 reads a second (docs/system-design.md). Read only recent check-ins or page them. (Done in the redesign, ADR-011: one load per visit, shared by every screen, instead of one per photo)
 - [x] M4: Content Security Policy, as a tag in the built page because CloudFront's Free plan doesn't allow custom headers (frontend/csp.ts, ADR-010). It also blocks MediaPipe's usage logger
 - [x] Find why the app and the Python reference differ per photo (2026-12-11). Found on 2026-12-16: mostly GPU (browser) against CPU (Python) on the same pixels, about 3% to 4.5% per photo and most of the arms-touching disagreements; then the browser converting the iPhone's colour profile, about 1.7%; the resize method itself is about 1%. The browser's CPU matches Python to 0.01 px ([how a photo is measured](docs/how-measuring-works.md#why-the-browser-and-python-disagree))
 - [ ] Check whether a phone's GPU reads photos like a laptop's (2026-12-16). If not, a baseline on one device and a check-in on another adds wobble. Test: the same 17 calibration photos through calibrate.html on a phone. Safari's own code is checked (2026-12-17, iPhone simulator on the Mac's GPU): on Chrome's exact pixels it matches Chrome to 3 decimals; on the original photos its resampling moves each ratio 1.5% on average and 3.4% at most, with the same spread ([Safari on iOS](docs/how-measuring-works.md#safari-on-ios)). Still to do: a real phone
@@ -36,7 +36,7 @@
 - [ ] ADR (later): move the app into a separate member AWS account (SCPs apply there; keeps management account empty)
 - [x] ADR-002: pose extraction in browser (MediaPipe JS) vs container-image Lambda
 - [ ] Update docs/ to the serverless architecture
-- [ ] With M4: plan and apply in CI through OIDC (Terraform state in S3, a CI role the budget action also locks, apply only after my approval in a protected environment). Decide two things first: how much of a plan to print, since Actions logs on a public repo are public and ARNs include the account ID, and the cost of the state bucket, since S3 has no permanent free tier on this account
+- [ ] M5: plan and apply in CI through OIDC (Terraform state in S3, a CI role the budget action also locks, apply only after my approval in a protected environment). Decide two things first: how much of a plan to print, since Actions logs on a public repo are public and ARNs include the account ID, and the cost of the state bucket, since S3 has no permanent free tier on this account
 - [ ] M5: replace the AdministratorAccess permission set with a custom least-privilege set built from the actions Terraform actually used (CloudTrail)
 - [ ] Find end-sem exam dates and shift milestones
 - [ ] Measure more muscle groups on the body map (later version); needs a method that's reliable from photos before anything is shown

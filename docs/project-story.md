@@ -2,7 +2,7 @@
 
 Scenario, Obstacle, Action, Result, Troubleshooting. This is how LiftLens was planned and built, the decisions behind it, and what went wrong along the way. The detailed reasoning for each decision is in the [ADRs](adr/).
 
-**Status:** in progress. Cost guardrails (M0), the measurement engine (M1), the backend (M2) and the browser app (M3) are done, along with the photo checks, and every pull request is now tested automatically (the start of M5). A fresh calibration showed one photo isn't steady enough, so each check-in now averages three, with the noise band calibrated through the app itself. Next is a system-design doc and alarms, then hosting the app on CloudFront (M4).
+**Status:** in progress. Cost guardrails (M0), the measurement engine (M1), the backend (M2) and the browser app (M3) are done. The app is live on CloudFront (M4), and I've done a full check-in with it on my iPhone; what's left there is a flat-rate plan to subscribe to and a readable address. Every pull request is tested automatically (the start of M5), and deploying from GitHub comes next.
 
 ---
 
@@ -130,24 +130,40 @@ My first instinct was to run the pose model in a Lambda. When I weighed it prope
 - Checked 14 screens at eight sizes, with the keyboard alone, with animations off and under the production security policy. A fake camera filming the 3D figure ran the whole check-in without using anyone's photo.
 - Replaced the look nine days later, because the dark dashboard with one accent colour could have belonged to any app. Each check-in is now a poster of its two measured widths, drawn to scale, and the rest of the app is plain ([ADR-014](adr/014-posters-and-a-plain-app.md)). A test holds a rise and a fall to the same layout and colours, and it caught me breaking that rule while fixing contrast.
 
-### 15. Documented as I went
+### 15. Put the app online, with the API behind it ([ADR-010](adr/010-cloudfront-hosting.md))
 
-A system-design doc (requirements, capacity check, failure modes, threat model and the risks I accept), twelve ADRs, an API contract, a scoring document, 15 architecture diagrams that mark what's built and what's planned, and a README.
+- Served the app from a private S3 bucket through CloudFront, which gives it a free HTTPS address. A phone needs one, because the camera and the sign-in don't work without HTTPS.
+- Put the API on the same address at `/api/*` and closed its own. CloudFront signs each request it passes on, and AWS refuses anything unsigned before my code runs.
+- Moved the sign-in token to its own header, because CloudFront's signature takes over the usual one.
+- Added a Content Security Policy to the built page, so it runs only its own scripts and connects only to the API and Cognito.
+- Kept deploys on my laptop: a script builds the app, uploads it and clears CloudFront's cache. On 2026-12-21 I did a full check-in on my iPhone through the live site.
+
+### 16. Stopped turning check-ins away for the arm angle ([ADR-013](adr/013-live-pose-guide.md))
+
+- Most retakes came from one check: arms more than 2.8° from the baseline's angle. It ran after the countdown, the photo and the measuring, when it was too late to fix anything.
+- Added a live guide to the countdown. The outline and arms turn green, amber or orange, with an arrow on the arm to move, readable from 2 m away. It only advises, and the photo is still taken at zero.
+- Used the one pose model for both jobs, switching it between camera frames and photos, so a phone doesn't hold it in memory twice. The calibration photos read exactly the same after a round trip.
+- Kept photos that are still off. The server leaves the check-in out of progress and says which angle was the problem.
+- Stored each side's numbers with every photo, and planned a set of photos at fixed arm angles to find out whether those check-ins can be corrected and counted later.
+
+### 17. Documented as I went
+
+A system-design doc (requirements, capacity check, failure modes, threat model and the risks I accept), fourteen ADRs, an API contract, a scoring document, 15 architecture diagrams that mark what's built and what's planned, and a README.
 
 ## R: Results
 
 - **Built to run at $0/month** (the bill showed $0.00 at the last check), with automatic protection: if spending ever passes $1, the app stops and deploys are locked without anyone being awake. The kill switch was tested end to end and fires within about a second of the alert.
 - **Photos never leave the device.** There are no stored images to secure, leak or delete, and no container image costs.
 - **Measurements you can trust and check:**
-  - The TypeScript engine matches the Python reference within 1% on real photos.
+  - The TypeScript maths matches the Python reference within 1% on real photos when both start from the same joints and outline. The models themselves read a photo up to 8% differently on a GPU and a CPU, so every threshold comes from the app.
   - A new outline method turned impossible readings in a cluttered room (0.64 to 1.08) into plausible ones (1.61 to 1.90), and each method keeps its own baseline so a method change never shows up as fake progress.
   - Every score shows its formula, its inputs and a one-sentence explanation.
   - The noise band comes from fresh repeat photos, and a change that looked better on old photos (a lower waist row) was rejected when it failed on new ones.
-- **Tested:** 177 TypeScript tests and 128 Python tests, run automatically on every pull request (the two photo parity tests skip there, since photos are never committed). The security tests include forged signatures, an edited user ID and expired tokens, and every validation rule in the API contract has a test.
-- **Live backend:** a stranger can sign up with a verified email, save a measurement and read their history. The stored item holds exactly the ten designed fields: no photo, no email, no score. After the first (cold) request of about 1.5 to 2 seconds, requests take 1 to 19 ms.
+- **Tested:** 209 TypeScript tests and 145 Python tests, run automatically on every pull request (the two photo parity tests skip there, since photos are never committed). The security tests include forged signatures, an edited user ID and expired tokens, and every validation rule in the API contract has a test.
+- **Live app:** the site loads from CloudFront, and the API answers only requests that come through it. A stranger can sign up with a verified email, save a measurement and read their history. The stored item holds exactly the ten designed fields: no photo, no email, no score. After the first (cold) request of about 1.5 to 2 seconds, requests take 1 to 19 ms.
 - **The whole chain works in a real browser:** the same photo measured 1.785 in the Python reference and 1.78 in the browser. A second check-in from the same session was correctly reported as "no clear change", and the camera light goes off as soon as the photo is taken.
 - **Alarms that act:** a burst of 1,300 requests stopped the API within 2 minutes. The 20 requests sent afterwards were refused and counted as throttles, not billed invocations, so a flood now costs about nothing.
-- **Decisions on record:** twelve ADRs, each with the alternatives I rejected and why.
+- **Decisions on record:** fourteen ADRs, each with the alternatives I rejected and why.
 
 ## T: Troubleshooting
 
@@ -340,7 +356,7 @@ Each entry gives the problem, its root cause, the fix, and what I took away from
 **A capped API could still run up a bill.**
 - *Problem:* writing the threat model, I had treated the API's reserved concurrency of 2 as a cap on what a flood could cost.
 - *Cause:* concurrency limits how many requests run at once, not how many arrive. The API's address is public, and a request without a sign-in is rejected in 1 to 2 ms, so two slots can turn away about a thousand requests a second: roughly $15 to $20 a day in request charges, and AWS Budgets only updates a few times a day.
-- *Fix:* a flood alarm now runs the kill switch at 1,000 requests in 5 minutes. A real test burst stopped the API within 2 minutes, well inside the free million requests, and later requests were refused without being billed. Making the API accept only requests through CloudFront stays planned for M4 ([system design](system-design.md)).
+- *Fix:* a flood alarm now runs the kill switch at 1,000 requests in 5 minutes. A real test burst stopped the API within 2 minutes, well inside the free million requests, and later requests were refused without being billed. Since M4 the API answers only CloudFront, which shuts its direct address, but a flood through the site still reaches it, so the alarm stays ([system design](system-design.md)).
 - *Lesson:* check what a limit actually limits before relying on it.
 
 **A countdown bar that never moved.**
@@ -366,3 +382,15 @@ Each entry gives the problem, its root cause, the fix, and what I took away from
 - *Cause:* MediaPipe's library creates a usage logger for every task, which can post batches of events to Google every 60 seconds. Watching the network for over a minute while measuring showed nothing sent, but that only proves one quiet run.
 - *Fix:* the policy lets the page connect only to the API and Cognito, so the browser refuses that address whatever the library tries. Checked in a production build: the logging request was blocked, and measuring still gave the same numbers.
 - *Lesson:* "photos never leave the device" covers what my code sends; to be sure of the libraries too, make the browser enforce it.
+
+**The first hosting apply stopped halfway.**
+- *Problem:* Terraform created everything up to the CloudFront distribution, then AWS refused it: "Your account must be verified before you can add new CloudFront resources".
+- *Cause:* an account-level check. Nothing in the configuration was wrong.
+- *Fix:* opened a support case and left the API closed while I waited, since it already refused unsigned requests. Once AWS had verified the account, I planned again and applied the rest.
+- *Lesson:* an apply can stop partway, so before saying yes, know what a half-finished one would leave open.
+
+**A rule turned away the check-ins it was meant to protect.**
+- *Problem:* a check-in was refused because my arms were at 14.5° against the baseline's 10.3°, even with the live guide deployed.
+- *Cause:* the guide needs the app's camera, so an uploaded photo never gets it, and the app still asked for a retake.
+- *Fix:* the photo is kept, and the server decides that the check-in doesn't count.
+- *Lesson:* the server already stored every photo's arm angle, so the rule belonged there and not in the app.
