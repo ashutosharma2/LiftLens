@@ -237,9 +237,6 @@ flowchart TB
     FnUrl --> ApiFn
     ApiFn --> Table
     ApiFn -- "verifies tokens from" --> Pool
-
-    class State planned
-    classDef planned stroke-dasharray: 5 5
 ```
 
 ## 6. Identity and access

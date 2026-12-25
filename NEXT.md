@@ -1,15 +1,13 @@
 # Next session: one task
 
-**In progress: the app stack's state in S3** ([ADR-017](docs/adr/017-app-state-in-s3.md))
-Publishing the site from GitHub works (2026-12-25), so this is the first half of step 2 in [ADR-016](docs/adr/016-publish-the-site-from-github.md). The code is written. What's left, in this order:
+**Next: GitHub plans and applies the app stack** ([ADR-016](docs/adr/016-publish-the-site-from-github.md), second half of step 2)
+Publishing the site from GitHub works, and the app stack's state is in S3 ([ADR-017](docs/adr/017-app-state-in-s3.md)), both since 2026-12-25. What to build:
 
-1. Plan and apply the guardrails stack, which creates the bucket.
-2. Move the state ([steps](infra/README.md#reference-moving-the-app-state-to-s3)). The plan afterwards must say "No changes".
-3. Merge the pull request. Not earlier: app commands stop working until the state has moved.
+1. After a merge that changes the app stack, GitHub plans it. The public log names the resources and settings that change, never their values; the full plan goes to the private state bucket.
+2. If the plan changes permissions, the run stops. I apply those from my laptop, then re-run it.
+3. I read the plan and approve; GitHub applies exactly that plan.
 
 Also still open: sign in on the live site once and check that my check-ins show up.
-
-Then the second half: GitHub plans the app stack, I approve, GitHub applies it.
 
 **The new look on my phone, and a storage test for photo posters**
 Step 1 of [ADR-014](docs/adr/014-posters-and-a-plain-app.md) is built (2026-12-22): a poster for every check-in, made from its two measured widths, and a plain app around it. It has been on the live site since the same day, but the signed-in pages have only been seen on the laptop.

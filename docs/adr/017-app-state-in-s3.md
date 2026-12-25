@@ -1,6 +1,6 @@
 # ADR-017: Keep the app stack's Terraform state in S3
 
-- Status: Accepted. Written on 2026-12-25; the bucket isn't created and the state hasn't moved yet
+- Status: Accepted. The app's state is in S3 since 2026-12-25
 - Date: 2026-12-25
 
 ## Scenario
@@ -37,15 +37,21 @@ What gets harder: every app command now needs an AWS sign-in, even `terraform ou
 
 ## Result
 
-Checked on 2026-12-25, without AWS:
+Checked first without AWS, on 2026-12-25:
 
 - I rehearsed the move with a copy of the real state and a stand-in for S3 on my laptop. All 23 entries and the outputs arrived identical, and the original was left behind as a backup.
 - A second run was refused while the first one held the lock.
 - With Terraform's mock provider, the bucket is closed to the public and versioned, only saved plans expire, and GitHub's site role has no access to it. The test fails when versioning is off or when the state would expire.
 
-Not tested yet: the real bucket and the real move.
+Then for real, the same day:
+
+- Terraform created the bucket and its four settings (5 added). Read back from AWS, public access is blocked, versioning is on, and no rule expires the current state.
+- Before the move, a plan said "No changes". After it, the state in S3 has the same 23 entries and outputs as the backup, and the plan still says "No changes".
+- The site and the API answered as before.
+
+Not tested: bringing back an older version of the state.
 
 ## Troubleshooting
 
 - After the backend setting is added, app commands stop with "Backend initialization required" until the state has moved. So the move comes before the merge ([steps](../../infra/README.md#reference-moving-the-app-state-to-s3)).
-- The rehearsal gave the moved state a new internal ID (its lineage). The old local file is still a good backup, but Terraform only takes it back with `terraform state push -force`.
+- The move gave the state a new internal ID (its lineage), as the rehearsal had shown. The old local file is still a good backup, but Terraform only takes it back with `terraform state push -force`.
