@@ -25,7 +25,7 @@ My two rules for GitHub's access: a pull request never reads user data, and `mai
 It's built in three steps, and each one works without the next:
 
 1. Publish the site after a merge (this one).
-2. Apply the app stack after a merge. This needs Terraform's state in S3.
+2. Apply the app stack after a merge. This needs Terraform's state in S3 ([ADR-017](017-app-state-in-s3.md)).
 3. Show the plan on the pull request, with a second role that can only read settings.
 
 For step 1:
@@ -68,6 +68,6 @@ The first run came with the merge that added it, also on 2026-12-25:
 - The build took 25 seconds and then waited for my approval. The publish took 34 seconds, sign-in to AWS included, with no stored key.
 - All 255 files on the live site are from that run and identical to a separate build of the same commit.
 - The pages load, and the API still answers 401 without a sign-in.
-- The public log hid the account ID, the bucket and the distribution, but it showed the role's internal ID. The workflow now hides that as well; the next run will show whether it works.
+- The public log hid the account ID, the bucket and the distribution, but it showed the role's internal ID. The workflow now hides that as well, and the second run, later the same day, showed `***` in its place.
 
 What the approval still has to catch: whoever controls the site's files controls the sign-in page. In step 2 the same goes for the API's code, which can read check-ins even though GitHub's role can't.

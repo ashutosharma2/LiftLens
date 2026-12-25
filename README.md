@@ -105,6 +105,7 @@ The kill switch finds app resources by tag (`Project=LiftLens`, `Stack=app`), so
 | [013](docs/adr/013-live-pose-guide.md) | A live pose guide during the countdown, and no retakes for the arm angle | Most retakes came from the arm angle; the guide shows it in colour while there's time to fix it, and a photo that's still off is kept with its check-in unscored |
 | [014](docs/adr/014-posters-and-a-plain-app.md) | A poster for every check-in, and a plain app around it | The dark dashboard look could have belonged to any app; a poster drawn from the two measured widths can't, and it never claims more than the server's verdict |
 | [016](docs/adr/016-publish-the-site-from-github.md) | Publish the site from GitHub after an approval | No stored AWS keys, a role that can only replace the site's files, and the same $1 lock as the laptop's role |
+| [017](docs/adr/017-app-state-in-s3.md) | Keep the app stack's Terraform state in S3 | GitHub needs it to plan the app stack, and it can't be public |
 
 ## Repository layout
 
@@ -114,7 +115,7 @@ The kill switch finds app resources by tag (`Project=LiftLens`, `Stack=app`), so
 | `backend/api/` | Measurements API Lambda: token check, validation, DynamoDB, scores ([contract](docs/api.md)) |
 | `backend/scoring/` | Explainable scoring (Python) |
 | `backend/kill_switch/` | Cost kill-switch Lambda |
-| `infra/guardrails/` | Terraform: budget, budget action, deploy role, kill switch (deployed) |
+| `infra/guardrails/` | Terraform: budget, budget action, deploy roles, kill switch (deployed), and the bucket for the app's state |
 | `infra/data/` | Terraform: measurement table and user pool, deletion-protected (deployed) |
 | `infra/app/` | Terraform: API Lambda, site bucket and CloudFront (deployed) |
 | `infra/modules/api/` | The API Lambda module used by `infra/app/` |
@@ -195,7 +196,8 @@ backend/api/build.sh   # package the API for Lambda (Linux arm64)
 AWS_PROFILE=liftlens-deploy terraform -chdir=infra/data init
 AWS_PROFILE=liftlens-deploy terraform -chdir=infra/data plan -out=data.tfplan
 AWS_PROFILE=liftlens-deploy terraform -chdir=infra/data apply data.tfplan
-AWS_PROFILE=liftlens-deploy terraform -chdir=infra/app init
+echo "bucket = \"$(terraform -chdir=infra/guardrails output -raw state_bucket)\"" > infra/app/backend.hcl   # gitignored
+AWS_PROFILE=liftlens-deploy terraform -chdir=infra/app init -backend-config=backend.hcl
 AWS_PROFILE=liftlens-deploy terraform -chdir=infra/app plan -out=app.tfplan
 AWS_PROFILE=liftlens-deploy terraform -chdir=infra/app apply app.tfplan
 ```
