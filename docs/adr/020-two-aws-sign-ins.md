@@ -1,6 +1,6 @@
 # ADR-020: Two AWS sign-ins, and the everyday one only reads
 
-- Status: Accepted. Not live yet: the admin user has to exist and work first
+- Status: Accepted. Live since 2026-12-26
 - Date: 2026-12-26
 
 ## Scenario
@@ -43,17 +43,22 @@ Alternatives considered:
 - **Shrinking only `liftlens-deploy`.** My sign-in would still be able to do everything.
 - **A custom list of the actions I've used.** It would break whenever I need something new. Reading plus a block needs no upkeep.
 
+Costs are the one thing to look up in the console only: AWS bills $0.01 for every request for them from the command line.
+
 What gets harder: every change from the laptop needs a second sign-in through a private browser window, and signing out afterwards.
 
 ## Result
 
-Tested on 2026-12-26, before anything changed in AWS, in a 15-minute session limited to exactly this access:
+Live on 2026-12-26: 4 resources added, and then full access taken away from my everyday user. When it asks for `AdministratorAccess` now, AWS answers "No access". The admin user and `liftlens-deploy` still work, and after signing out neither does.
+
+Tested first in a 15-minute session limited to exactly this access, and again with the real sign-in:
 
 - The plans of all three stacks run, and so do reading a GitHub plan, the API's logs, the alarms and the budget.
 - Refused: reading the table (three ways), listing accounts or looking one up, writing to the state bucket, and switching into `liftlens-deploy`.
 - AWS's policy simulator refuses 19 ways to read or change user data, even for someone allowed to do everything else.
 - My first version named the forbidden actions one by one. It missed two that AWS's policy allows, `SearchVectors` and `ReadDataForReplication`, which is why the block now names what stays allowed.
 - `aws sso logout` leaves the credentials of `liftlens-deploy` on the laptop until they expire, up to an hour later. The sign-out steps delete them.
+- Switching over showed the weakness from obstacle 3 for real. The admin profile's first two sign-ins were approved by my everyday user, most likely because the link opened in a browser window that was already signed in. AWS gave it full access without asking for another password.
 
 What it doesn't cover:
 

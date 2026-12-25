@@ -1,7 +1,7 @@
 # Next session: one task
 
-**Next: switch to two AWS sign-ins** (the last part of M5, [ADR-020](docs/adr/020-two-aws-sign-ins.md))
-The read-only access for my everyday user is written and tested, and nothing has changed in AWS yet. Follow [the two sign-ins](infra/README.md#reference-the-two-sign-ins) in order: create the admin user, test it, apply the guardrails stack, test the everyday sign-in, and only then take full access away from it.
+**Next: finish M4** (M5 was finished on 2026-12-26 with [two AWS sign-ins](docs/adr/020-two-aws-sign-ins.md))
+Two things are left, and both are steps for me in a browser: subscribe the distribution to the Free plan in the CloudFront console, and claim the free domain. The details are under "Still open from M4" below.
 
 Also still open: sign in on the live site once and check that my check-ins show up.
 
@@ -16,7 +16,7 @@ After that, or while the storage test runs, since it needs only the phone's came
 Later: session B of the sweep on another day, then the fit; and step 2 of the guide (arm to waist gap, facing, framing, ghost arms).
 
 Still open from M4:
-- A readable address instead of CloudFront's random one: my own domain, free for its first year through the GitHub student pack, and given up after that so the project stays at $0. First I need to be approved for the pack. Still to decide: what happens to people's bookmarks and to posters saved on a phone when the name ends. Photo posters wait for this too, because a browser keeps stored files per address.
+- A readable address instead of CloudFront's random one: my own domain, free for its first year through the GitHub student pack, and given up after that so the project stays at $0. The pack was approved on 2026-12-23, and its offers open about three days later. Still to decide: what happens to people's bookmarks and to posters saved on a phone when the name ends. Photo posters wait for this too, because a browser keeps stored files per address.
 - Subscribe the distribution to the flat-rate Free plan in the CloudFront console.
 - Still to look at on a phone: the 3D figure. The diagrams, README and project story are up to date (2026-12-25), and a check-in on my phone through the live site is done (2026-12-21, iPhone, Chrome).
 - About the Free plan: the setup already fits it, my own domain included (checked against AWS's docs on 2026-12-25). Use the console, not the command line, which needs a web ACL to exist already, and one made on its own is billed until the plan covers it. Afterwards, load the site, sign in and save a check-in on the laptop, because the plan's firewall inspects every request.

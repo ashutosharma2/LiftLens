@@ -38,7 +38,7 @@ The email alarms publish to their own topic, `liftlens-ops-alerts`, so they can 
 
 ## Result
 
-- The guardrails stack is deployed (34 resources) and was tested end to end: a direct invoke of the kill switch, then a message through SNS that triggered it automatically.
+- The guardrails stack is deployed (38 resources) and was tested end to end: a direct invoke of the kill switch, then a message through SNS that triggered it automatically.
 - The alarms were tested on 2026-12-11. The three email alarms, forced into alarm, each sent their email. A real burst of 1,300 requests (705 ran, 595 were refused with a 429) tripped the flood alarm, which stopped the API within 2 minutes of the first request; it was restored with the steps below. Refused requests counted as throttles, not invocations, so they weren't billed.
 - The app stack can be destroyed and rebuilt without touching cost protection or user data.
 - The data stack (3 resources) and app stack (15 resources, CloudFront and the site bucket included) are deployed and smoke-tested: sign-up, email confirmation, a saved measurement and the history read back, and a full check-in on an iPhone through the live site.
@@ -46,6 +46,7 @@ The email alarms publish to their own topic, `liftlens-ops-alerts`, so they can 
 ## Troubleshooting
 
 - **Expired sign-in during apply.** `Error: No valid credential sources found` means the 4-hour session expired. Sign in as the admin again ([the two sign-ins](#reference-the-two-sign-ins)) and retry.
+- **`liftlens-admin` answers as the everyday user.** The sign-in link was approved in a window where the everyday user was signed in, or the command line is still using access it copied before, which it keeps for up to 4 hours. Run the sign-out commands from [the two sign-ins](#reference-the-two-sign-ins), then sign in again.
 - **"Saved plan is stale".** A failed apply can still write state (for example, lookups only), which invalidates a saved plan. Check the state with `terraform state list`, run `plan` again, review it, then apply the new plan.
 - **No reserved concurrency (fixed).** The account's original Lambda limit of 10 allowed none ([ADR-003](../docs/adr/003-lambda-concurrency-exception.md)); after it was raised (to 400 on 2026-10-10, then 1,000 on 2026-10-15), the kill switch and API each reserve 2.
 - **CloudFront refused with "Your account must be verified before you can add new CloudFront resources".** An account-level block, not a configuration error: AWS Support has to verify the account first (an Account and billing case is free on the Basic plan). The apply stops at the distribution with everything before it already applied, so the API's address is closed to direct calls until the distribution exists. After AWS confirms, plan and apply the app stack again.
@@ -141,11 +142,11 @@ My everyday user only reads; changing anything needs a separate admin user ([ADR
 
 | Profile | Signs in as | Use it for |
 |---|---|---|
-| `liftlens` | My everyday user | Plans, logs, alarms, costs, and reading a GitHub plan before approving it |
+| `liftlens` | My everyday user | Plans, logs, alarms, and reading a GitHub plan before approving it. Costs too, but only in the console: the command line is billed at $0.01 per request |
 | `liftlens-admin` | The admin user | The guardrails stack, undoing the budget lock, anything in the console that changes AWS |
 | `liftlens-deploy` | A role the admin switches into | The data and app stacks |
 
-To change something, sign in as the admin. Open the printed link in a private browser window; a normal one is already signed in as the everyday user.
+To change something, sign in as the admin. Copy the printed link into a private browser window. Clicking it opens the normal one, which is already signed in as the everyday user.
 
 ```sh
 aws sso login --profile liftlens-admin --no-browser
@@ -163,7 +164,7 @@ aws sso login --profile liftlens
 Set up once, in this order, so there's always one sign-in with full access that works:
 
 1. In the IAM Identity Center console, add the admin user. Its email address must be different from the everyday user's. Accept the invitation in a private window, set a password and register MFA.
-2. Under AWS accounts, assign the admin user to the account with the `AdministratorAccess` permission set.
+2. Under AWS accounts, assign the admin user to the account with the `AdministratorAccess` permission set. Pick the existing one; creating another fails, because the name is taken.
 3. In `~/.aws/config`, add the admin's own session and profile, and set `source_profile = liftlens-admin` under `[profile liftlens-deploy]`:
 
 ```ini
