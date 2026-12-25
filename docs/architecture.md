@@ -32,7 +32,7 @@ The requirements, capacity check, failure modes and threat model are in [system-
 
 ## 1. System context
 
-Who and what LiftLens interacts with. The photo never leaves the user's device; only numbers reach AWS.
+Who and what LiftLens interacts with. The photo never leaves the user's device; only the numbers measured from it reach AWS.
 
 ```mermaid
 flowchart LR
@@ -41,24 +41,24 @@ flowchart LR
 
     subgraph LiftLens["LiftLens"]
         App["Browser app<br/>measures photos on the device"]
-        Backend["AWS backend<br/>accounts, measurements, scores"]
+        Backend["AWS<br/>website, accounts, measurements, scores"]
     end
 
     Inbox["User's email inbox"]
-    GitHub["GitHub<br/>code + CI/CD"]
+    GitHub["GitHub<br/>code, tests and checks"]
 
-    User -- "takes photo, reads results" --> App
-    App -- "numbers only, over HTTPS" --> Backend
+    User -- "takes photos, reads results" --> App
+    App -- "loads the app, sends numbers only, over HTTPS" --> Backend
     Backend -- "verification and reset codes" --> Inbox
-    Owner -- "terraform plan / apply" --> Backend
+    Owner -- "terraform apply, site deploy" --> Backend
     Owner -- "pushes commits" --> GitHub
     GitHub -. "deploys (M5)" .-> Backend
-    Backend -- "cost alerts" --> Owner
+    Backend -- "cost, error and flood alerts" --> Owner
 ```
 
 ## 2. Containers
 
-The deployable pieces and how they talk. Until CloudFront exists (M4), the local dev server forwards `/api/*` to the Function URL, the same path CloudFront will use.
+The deployable pieces and how they talk. CloudFront is the only way in: it serves the app from a private bucket and signs each `/api/*` request, and the API's own address refuses anything unsigned ([ADR-010](adr/010-cloudfront-hosting.md)). The local dev server forwards `/api/*` through CloudFront too, so development takes the same path.
 
 ```mermaid
 flowchart LR
@@ -68,13 +68,12 @@ flowchart LR
         SPA --> MP
     end
 
-    subgraph Edge["Delivery"]
-        Dev["Vite dev server<br/>proxies /api/* (local)"]
-        CF["CloudFront + private S3<br/>app, model files, /api/*"]
-    end
+    Dev["Vite dev server<br/>local development only"]
+    CF["CloudFront<br/>one HTTPS address"]
 
     subgraph AWS["AWS ap-south-1"]
-        URL["Lambda Function URL<br/>public, token checked inside"]
+        S3["Private S3 bucket<br/>app, MediaPipe and model files"]
+        URL["Lambda Function URL<br/>answers only CloudFront (AWS_IAM)"]
         API["API Lambda<br/>Python 3.13, arm64"]
         Cognito["Cognito user pool<br/>Lite tier"]
         DB[("DynamoDB<br/>liftlens-measurements")]
@@ -82,22 +81,20 @@ flowchart LR
     end
 
     SPA -- "sign-up / SRP sign-in" --> Cognito
-    SPA -- "/api/measurements + ID token" --> Dev
-    Dev --> URL
-    SPA -.-> CF
-    CF -. "/api/*" .-> URL
+    SPA -- "app files, /api/measurements + ID token" --> CF
+    SPA -- "in development" --> Dev
+    Dev -- "/api/*" --> CF
+    CF -- "everything else, signed" --> S3
+    CF -- "/api/*, signed" --> URL
     URL --> API
     API -- "public keys (cached)" --> Cognito
     API -- "PutItem / Query" --> DB
     API --> Logs
-
-    class CF planned
-    classDef planned stroke-dasharray: 5 5
 ```
 
 ## 3. Browser app components
 
-How the frontend code is organised. Pure modules (unit-tested without a browser) are separate from the ones that talk to the camera, the models or the network.
+How the frontend code is organised. Pure modules (unit-tested without a browser) are separate from the ones that talk to the camera, the models or the network. Shared buttons and layout in `ui/`, and the development-only pages (`preview.html`, `calibrate.html`), are left out.
 
 ```mermaid
 flowchart TB
@@ -113,12 +110,14 @@ flowchart TB
     subgraph Capture["capture/"]
         Flow["flow.ts<br/>state machine (pure)"]
         Camera["camera.ts · photo.ts · countdown.ts · beep.ts"]
+        Live["LiveGuide<br/>colours and arrows over the camera"]
     end
 
     subgraph Measure["measure/"]
-        Models["models.ts<br/>MediaPipe wrappers (browser only)"]
-        Maths["maths.ts<br/>edges, ratio, checks (pure)"]
-        Rules["checkin.ts<br/>retake / flag / measured (pure)"]
+        Models["models.ts<br/>MediaPipe wrapper (browser only)"]
+        Maths["maths.ts<br/>edges, ratio, angles (pure)"]
+        Rules["checkin.ts<br/>retake / flag / off-angle / measured (pure)"]
+        Guide["guide.ts<br/>which arm to move, and how far off (pure)"]
         PhotoSet["photoSet.ts<br/>3 photos per check-in (pure)"]
     end
 
@@ -144,6 +143,7 @@ flowchart TB
     end
 
     Auth --> Amplify
+    Auth -- "example body" --> Body
     Layout --> Amplify
     Layout --> Session
     Session --> Client
@@ -155,18 +155,24 @@ flowchart TB
     Poster --> Design
     Pages --> Gauge
     Charts -- "body map" --> Body
-    MeasureS -- "baseline arm angle" --> Session
     CheckIn --> Flow
     CheckIn --> Camera
+    CheckIn -- "during the countdown" --> Live
     CheckIn --> MeasureS
     CheckIn -- "after 3 photos" --> SaveS
     CheckIn -- "preload on open" --> Models
+    Live -- "joints from camera frames" --> Models
+    Live --> Guide
+    Live -- "baseline arm angle" --> Session
+    Guide -- "same limits as the photo check" --> Rules
+    MeasureS -- "baseline arm angle" --> Session
     MeasureS --> Models
     MeasureS -- "landmarks + mask rows" --> Rules
     Rules --> Maths
     SaveS --> PhotoSet
     SaveS -- "Save" --> Client
-    Client --> Amplify
+    SaveS -- "reload history" --> Session
+    Client -- "ID token" --> Amplify
 ```
 
 ## 4. API Lambda components
@@ -175,11 +181,11 @@ One Lambda, split so everything except `store.py` and the key download is pure a
 
 ```mermaid
 flowchart TB
-    Event["Function URL event"] --> App["app.py<br/>route, errors → status codes"]
+    Event["Function URL event<br/>signed by CloudFront"] --> App["app.py<br/>route, errors → status codes"]
     App --> Auth["auth.py<br/>verify ID token (PyJWT)"]
-    Auth --> Keys["JwksCache<br/>Cognito public keys, fetched once"]
-    App --> Val["validation.py<br/>2 KB cap, 3 photos, exact fields, ranges"]
-    App --> Meas["measurements.py<br/>mean ratio, shoulder checks, history scoring"]
+    Auth --> Keys["JwksCache<br/>Cognito public keys, kept while warm"]
+    App --> Val["validation.py<br/>2 KB cap, 3 photos, known fields only, ranges"]
+    App --> Meas["measurements.py<br/>mean ratio and arm angle, shoulder and<br/>arm-angle checks, history scoring"]
     Meas --> Score["score.py<br/>ratio, change, flagged results"]
     App --> Store["store.py<br/>DynamoDB, Decimal, 503 on throttling"]
     Store --> DB[("DynamoDB")]
@@ -197,9 +203,11 @@ flowchart TB
         Action["Budget action"]
         Deny["Policy liftlens-deny-all"]
         DeployRole["Role liftlens-deploy"]
+        Flood["Alarm liftlens-api-flood<br/>1,000 requests in 5 min"]
+        Alarms["Alarms for API errors,<br/>API throttles, table throttles"]
         SNS["SNS liftlens-guardrail-alerts"]
-        Kill["Lambda liftlens-kill-switch<br/>reserved 2"]
-        KillLogs["Log group (7 days)"]
+        Ops["SNS liftlens-ops-alerts<br/>email only"]
+        Kill["Lambda liftlens-kill-switch<br/>reserved 2, logs kept 7 days"]
     end
 
     subgraph D["infra/data · deletion-protected · applied as liftlens-deploy"]
@@ -208,28 +216,29 @@ flowchart TB
     end
 
     subgraph A["infra/app · destroy freely · applied as liftlens-deploy"]
-        ApiFn["Lambda liftlens-api<br/>reserved 2, 10 s"]
-        FnUrl["Function URL (public)"]
-        ApiLogs["Log group (7 days)"]
-        ApiRole["Role liftlens-api-role"]
-        Web["S3 + CloudFront (M4)"]
+        Dist["CloudFront distribution<br/>+ function for the app's page addresses"]
+        Bucket["Private S3 bucket<br/>the built app"]
+        FnUrl["Function URL<br/>AWS_IAM, this distribution only"]
+        ApiFn["Lambda liftlens-api<br/>role liftlens-api-role<br/>reserved 2, 10 s, logs kept 7 days"]
     end
 
     Budget --> SNS --> Kill
-    Budget --> Action -- "attach" --> Deny -. "locks" .-> DeployRole
-    Kill -- "Stack=app tag" --> ApiFn
-    Kill -. "Stack=app tag" .-> Web
+    Budget --> Action -- "attaches" --> Deny -- "locks" --> DeployRole
+    Flood --> SNS
+    Flood --> Ops
+    Alarms --> Ops
+    Kill -- "Stack=app tag:<br/>concurrency 0" --> ApiFn
+    Kill -- "Stack=app tag:<br/>disable" --> Dist
+    Dist -- "signed" --> Bucket
+    Dist -- "/api/*, signed" --> FnUrl
     FnUrl --> ApiFn
     ApiFn --> Table
     ApiFn -- "verifies tokens from" --> Pool
-
-    class Web planned
-    classDef planned stroke-dasharray: 5 5
 ```
 
 ## 6. Identity and access
 
-Who can do what. People sign in with temporary credentials only, and every service role is limited to what it needs.
+Who can do what. People sign in with temporary credentials only, and every service role is limited to what it needs. The deploy role is still broad (`AdministratorAccess`); narrowing it is part of M5.
 
 ```mermaid
 flowchart LR
@@ -243,7 +252,7 @@ flowchart LR
     Admin -- "AssumeRole, 1 h" --> Deploy["liftlens-deploy<br/>(lockable by budget action)"]
     Admin -- "applies" --> GStack["guardrails stack"]
     Deploy -- "applies" --> DAStack["data + app stacks"]
-    CI["GitHub Actions"] -. "OIDC (M5)" .-> Deploy
+    CI["GitHub Actions<br/>no AWS access today"] -. "OIDC (M5)" .-> Deploy
 
     AppUser -- "email + password (SRP)" --> Pool["Cognito"]
     Pool -- "ID token (1 h)" --> AppUser
@@ -252,6 +261,10 @@ flowchart LR
         ApiR["liftlens-api-role<br/>PutItem + Query on one table, own logs"]
         KillR["liftlens-kill-switch<br/>tag search, concurrency on Stack=app,<br/>CloudFront update on Stack=app, own logs"]
         BudgetR["liftlens-budget-action<br/>attach/detach deny-all on liftlens-deploy only"]
+    end
+
+    subgraph Grants["Resource permissions (no role)"]
+        CFG["The app's CloudFront distribution<br/>read the site bucket, call the API"]
     end
 ```
 
@@ -263,27 +276,28 @@ What each side trusts. The server treats every request as possibly edited; the p
 flowchart LR
     subgraph Untrusted["User's device (untrusted)"]
         Photo["Photo<br/>stays here"]
-        Numbers["Pixel measurements"]
+        Numbers["Pixel measurements<br/>and angles"]
         Token["ID token"]
+        Photo -- "measured here" --> Numbers
     end
 
     subgraph Trusted["AWS (trusted)"]
+        Edge["CloudFront<br/>signs /api/* requests"]
+        Gate["Function URL<br/>403 unless CloudFront signed it"]
         Verify["Token check<br/>signature, issuer, client, expiry"]
         Validate["Validation<br/>fields, ranges, 2 KB"]
-        Compute["Server computes<br/>userId (from token), timestamp,<br/>ratio, shoulder check, scores"]
+        Compute["Server computes<br/>userId (from token), timestamp, ratio,<br/>shoulder and arm-angle checks, scores"]
         Data[("Stored item")]
     end
 
-    Numbers -- "HTTPS" --> Validate
-    Token -- "HTTPS" --> Verify
-    Verify --> Compute
-    Validate --> Compute
-    Compute --> Data
+    Numbers -- "HTTPS" --> Edge
+    Token -- "HTTPS" --> Edge
+    Edge --> Gate --> Verify --> Validate --> Compute --> Data
 ```
 
 ## 8. Sign-up and sign-in
 
-Amplify runs SRP, so the password itself is never sent. Tokens refresh in the background, and a 401 sends the user back to sign in.
+Amplify runs SRP, so the password itself is never sent. Tokens refresh in the background, and a 401 sends the user back to sign in. API calls go through CloudFront, as in [diagram 2](#2-containers).
 
 ```mermaid
 sequenceDiagram
@@ -311,14 +325,14 @@ sequenceDiagram
 
 ## 9. Check-in capture states
 
-`flow.ts` as a state machine, with the measuring steps inside `ready` (`MeasureStep`). The camera runs only in `opening`, `live` and `countdown`; leaving them, or the screen, turns it off. The models start loading as soon as the screen opens. A check-in goes round this loop three times, stepping out of frame between photos; only the accepted photos' numbers are kept, and the third opens `SaveStep` ([ADR-009](adr/009-average-three-photos.md)).
+`flow.ts` as a state machine, with the measuring steps inside `ready` (`MeasureStep`). During `countdown` the live guide shows how far the arms are from the baseline's; it only advises, and the photo is taken at zero either way ([ADR-013](adr/013-live-pose-guide.md)). The camera runs only in `opening`, `live` and `countdown`; leaving them, or the screen, turns it off. The models start loading as soon as the screen opens. A check-in goes round this loop three times, stepping out of frame between photos; only the accepted photos' numbers are kept, and the third opens `save`, which is its own screen (`SaveStep`) rather than a `flow.ts` state ([ADR-009](adr/009-average-three-photos.md)).
 
 ```mermaid
 stateDiagram-v2
     [*] --> setup
     setup --> opening: Open camera
     setup --> review: photo uploaded
-    setup --> setup: camera or file problem (message shown)
+    setup --> setup: file problem (message shown)
     opening --> live: camera ready
     opening --> setup: failed / cancel
     live --> countdown: Start (10 s)
@@ -329,25 +343,27 @@ stateDiagram-v2
     countdown --> setup: failed
     review --> opening: Retake (camera)
     review --> setup: Retake (upload)
-    review --> ready: Use photo
+    review --> ready: Measure it
     state ready {
-        [*] --> loading_models
-        loading_models --> finding_pose
-        finding_pose --> finding_outline
-        finding_outline --> measuring
+        [*] --> loading_model
+        loading_model --> finding_pose_and_outline
+        finding_pose_and_outline --> measuring
         measuring --> result
     }
     ready --> setup: Retake
     ready --> setup: Use photo 1 or 2 (step out of frame)
-    ready --> [*]: Use photo 3, then Save on SaveStep, then its Report
+    ready --> save: Use photo 3
+    save --> setup: Start over
+    save --> [*]: Save, then the new check-in's report
 ```
 
 ## 10. Measurement pipeline
 
-From photo to ratio, all on the device. Meaningless photos can only be retaken, each with a message saying how to fix it, and only the first failing check is shown ([ADR-008](adr/008-capture-checks-and-pose-matching.md)). A suspicious shoulder outline can be used flagged, which flags the whole check-in. Only each photo's five pixel ingredients and arm angle, and the method version, are sent, once all three photos are in.
+From photo to ratio, all on the device. Meaningless photos can only be retaken, each with a message saying how to fix it, and only the first failing check is shown ([ADR-008](adr/008-capture-checks-and-pose-matching.md)). A suspicious shoulder outline can be used flagged, which flags the whole check-in, and so does an arm angle too far from the baseline's ([ADR-013](adr/013-live-pose-guide.md)). Only numbers are sent, once all three photos are in: each photo's five pixel ingredients and arm angle, the per-side numbers a later correction would need (each arm's angle, the two shoulder halves, the torso's tilt), and the method version.
 
 ```mermaid
 flowchart LR
+    Live["Live guide in the countdown<br/>arm angle vs baseline, advice only"] --> Photo
     Photo["Photo (canvas)<br/>≤ 2048 px"] --> Pose["Pose landmarker<br/>33 landmarks"]
     Photo -- "wider than tall" --> Retake
     Pose --> Seg["Its own mask<br/>person where ≥ 50% sure (ADR-007)"]
@@ -368,9 +384,9 @@ flowchart LR
     Angle -- "first check-in:<br/>outside 5 to 35°" --> Retake
     Widths --> Check{"edge ÷ joint<br/>1.1 – 1.8?"}
     Joints --> Check
-    Angle --> Check
     Check -- "yes" --> Off{"arms within 2.8°<br/>of baseline's mean?"}
-    Off -- "yes" --> Send["Use photo; after 3, Save:<br/>POST 3 photos + methodVersion"]
+    Angle --> Off
+    Off -- "yes, or first check-in" --> Send["Use photo; after 3, Save:<br/>POST 3 photos + methodVersion"]
     Off -- "no" --> Kept["Use photo or retake;<br/>the server won't score it"]
     Kept --> Send
     Check -- "no" --> Flag["Use flagged or retake"]
@@ -384,12 +400,14 @@ The server, not the browser, decides the user, the time, the ratio and every sco
 ```mermaid
 sequenceDiagram
     participant App as Browser app
+    participant CF as CloudFront
     participant API as API Lambda
     participant DB as DynamoDB
 
-    App->>API: POST /api/measurements (3 photos' ingredients + ID token)
+    App->>CF: POST /api/measurements (3 photos' ingredients, ID token, body's SHA-256)
+    CF->>API: the same request, signed
     API->>API: verify token → userId = sub
-    API->>API: validate body (3 photos, exact fields, 1 to 10,000 px, each ratio 0.8 to 3.0, ≤ 2 KB)
+    API->>API: validate body (3 photos, known fields only, 1 to 10,000 px, angles in range, each ratio 0.8 to 3.0, ≤ 2 KB)
     API->>API: mean ratio, mean arm angle, shoulderCheck (flagged if any photo is), server timestamp
     API->>DB: PutItem
     alt over provisioned capacity
@@ -398,23 +416,26 @@ sequenceDiagram
     end
     API->>DB: Query userId (all pages)
     DB-->>API: user's items
-    API->>API: baseline = first ok item, score each item, sinceLast
+    API->>API: baseline = first ok item of each method, score each item, sinceLast
     API-->>App: 201 measurement + score + sinceLast
+    App->>CF: GET /api/measurements, then open the new check-in's report
 ```
 
 ## 12. Scoring decisions
 
-How each stored item gets its score, recomputed on every read. Items are only ever compared with items of the same `methodVersion` ([ADR-007](adr/007-pose-model-outline.md)).
+How each stored item gets its score, recomputed on every read. Items are only ever compared with items of the same `methodVersion` ([ADR-007](adr/007-pose-model-outline.md)). Items saved before arm angles were stored skip the arm-angle check.
 
 ```mermaid
 flowchart TB
     Item["Stored item"] --> Ok{"shoulderCheck = ok?"}
-    Ok -- "no" --> Flagged["flagged_result<br/>shown greyed, not scored"]
+    Ok -- "no" --> Flagged["flagged_result<br/>kept with its ratio, not scored"]
     Ok -- "yes" --> First{"first ok item<br/>of its method?"}
     First -- "yes" --> Base["ratio_result<br/>'Your shoulders are 1.78× as wide as your waist.'"]
-    First -- "no" --> Prog["progress_result vs<br/>its method's baseline"]
-    First -- "no" --> Since["since_previous_result vs previous<br/>ok item of the same method"]
-    Prog --> Noise{"|change| < noise<br/>threshold?"}
+    First -- "no" --> Pose{"every photo's arms within<br/>2.8° of the baseline's mean?"}
+    Pose -- "no" --> Off["off_pose_result<br/>flagged with the angles, not scored"]
+    Pose -- "yes" --> Prog["progress_result vs<br/>its method's baseline"]
+    Pose -- "yes" --> Since["since_previous_result vs the previous<br/>unflagged item of the same method"]
+    Prog --> Noise{"|change| < 6.2%<br/>noise threshold?"}
     Since --> Noise
     Noise -- "yes" --> NC["no_clear_change"]
     Noise -- "no" --> Dir["increased / decreased"]
@@ -430,12 +451,13 @@ erDiagram
     COGNITO_USER {
         string sub PK "permanent user ID"
         string email "verified"
+        string name "optional, for display"
     }
     MEASUREMENT {
         string userId PK "partition key = Cognito sub"
         string timestamp PK "sort key, server UTC"
         number shoulderToWaist "mean of the photos, computed by server"
-        list photos "3 photos: five pixel ingredients + arm angle each"
+        list photos "3 photos: five pixel ingredients + arm angle each, plus per-side numbers on newer check-ins"
         number armAngleDeg "mean of the photos, pose reference"
         string shoulderCheck "ok, too_wide, too_narrow"
         string methodVersion "e.g. 2026-10-posemask-v2"
@@ -444,7 +466,7 @@ erDiagram
 
 ## 14. Cost guardrails
 
-What happens when the month's bill passes $1, or the API gets 1,000 requests in 5 minutes. The kill switch only touches `Stack=app` resources; restoring service is manual ([steps](../infra/README.md#restoring-after-the-kill-switch)). Separate alarms email server errors and throttling through their own topic, which can't reach the kill switch.
+What happens when the month's bill passes $1, or the API gets 1,000 requests in 5 minutes. Either one takes the whole app offline, site included. The kill switch only touches `Stack=app` resources; restoring service is manual ([steps](../infra/README.md#restoring-after-the-kill-switch)). Separate alarms email server errors and throttling through their own topic, which can't reach the kill switch.
 
 ```mermaid
 sequenceDiagram
@@ -467,27 +489,34 @@ sequenceDiagram
     S->>K: invoke (reserved concurrency 2)
     K->>T: find Project=LiftLens, Stack=app
     K->>L: reserved concurrency → 0
-    K-->>CF: disable (M4)
+    K->>CF: disable the distribution
     B->>D: budget action attaches liftlens-deny-all
     Note over D: deploys locked until the owner detaches it
 ```
 
 ## 15. Deployment
 
-How changes reach AWS. Every pull request and every push to `main` runs the checks on GitHub Actions, with no AWS access. Plan and apply in CI come with M4; until then they run locally with SSO, and every apply follows a reviewed plan.
+How changes reach AWS. Every pull request and every push to `main` runs the checks on GitHub Actions, with no AWS access. Deploys run from the owner's laptop with SSO, and every apply follows a reviewed plan. The guardrails stack is applied as the SSO admin instead, so it can still be fixed while the deploy role is locked. Plan and apply in CI come with M5.
 
 ```mermaid
 flowchart LR
-    Code["Commit on main"] --> Build["backend/api/build.sh<br/>Linux arm64 package"]
-    Build --> Plan["terraform plan"]
-    Plan --> Review{"Owner reviews plan<br/>says yes"}
-    Review --> Apply["terraform apply"]
-    Apply --> Smoke["Smoke test<br/>401 without token, real sign-in"]
+    PR["Branch + pull request"] --> Checks["GitHub Actions checks<br/>tests, lint, build, fmt, validate"]
+    Checks -- "must pass" --> Merge["Owner merges to main"]
 
-    Code -- "pull request, push" --> Checks["GitHub Actions checks<br/>tests, lint, build, fmt, validate"]
-    Checks -. "merge (with M4)" .-> CIPlan["terraform plan in CI"]
+    subgraph Laptop["Owner's laptop, as liftlens-deploy"]
+        Build["backend/api/build.sh<br/>Linux arm64 package"] --> Plan["terraform plan"]
+        Plan --> Review{"Owner reviews plan<br/>says yes"}
+        Review --> Apply["terraform apply"]
+        Apply --> Site["frontend/scripts/deploy.sh<br/>build, upload to S3, clear CloudFront's cache"]
+    end
+
+    Merge -- "API or infrastructure" --> Build
+    Merge -- "site only" --> Site
+    Site --> Smoke["Smoke test<br/>pages load, 401 without token, real sign-in"]
+
+    Merge -.-> CIPlan["terraform plan in CI"]
     CIPlan -.-> Approve["Protected environment<br/>manual approval"]
-    Approve -. "OIDC, liftlens-deploy" .-> CIApply["apply + build frontend<br/>sync to S3, invalidate CloudFront"]
+    Approve -. "OIDC" .-> CIApply["apply + deploy the site"]
 
     class CIPlan,Approve,CIApply planned
     classDef planned stroke-dasharray: 5 5
