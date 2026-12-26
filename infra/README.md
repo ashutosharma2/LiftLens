@@ -207,6 +207,8 @@ done
 
 An empty list only means something if counting works, so send a request that should be flagged, `curl -H 'User-Agent:' <site_url>`, and look for `NoUserAgent_HEADER` under `CommonRuleSet`.
 
+The firewall hides one header, `x-liftlens-token`, because it carries the sign-in token. That setting has to be there before anyone uses the app through a new firewall: in the AWS WAF console, open the web ACL (Global), then Logging and metrics, Data protection settings, scope Global, and add that single header with substitution.
+
 To switch from counting to blocking, open the distribution in the CloudFront console, go to its Security tab and turn off monitor mode for the protections. Then save a check-in to make sure the app still works.
 
 Before `terraform destroy` on the app, cancel the plan in the CloudFront console; a Free plan ends at once. Then delete the web ACL in the AWS WAF console, or it's billed every month.

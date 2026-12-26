@@ -242,6 +242,12 @@ Each entry gives the problem, its root cause, the fix, and what I took away from
 - *Fix:* looked at what it had flagged instead of whether the check-in saved: nothing. Then I sent a request it should flag, and it did, so the empty list meant something.
 - *Lesson:* before trusting a pass, make sure the test can fail.
 
+**The new firewall wrote down sign-in tokens.**
+- *Problem:* the firewall's records of recent requests held the full sign-in token, and my everyday AWS sign-in could read them. That sign-in isn't supposed to reach check-ins, and a token works for up to an hour.
+- *Cause:* AWS's firewall keeps the headers of the requests it samples, and the app sends its token in a header of its own.
+- *Fix:* told the firewall to hide that header, then checked that new records show `REDACTED`.
+- *Lesson:* a security tool sees everything, so ask what it writes down and who can read that.
+
 ### Local tooling
 
 **The AWS CLI wouldn't install.**
