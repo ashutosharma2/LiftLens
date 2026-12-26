@@ -22,6 +22,8 @@ Still open from M4:
 - Still to look at on a phone: the 3D figure. The diagrams, README and project story are up to date (2026-12-25), and a check-in on my phone through the live site is done (2026-12-21, iPhone, Chrome).
 - Let the firewall block, after the iPhone check above. The Free plan also covers my own domain once I have it.
 
+After M4 and before M6: polish the frontend. Some of the design isn't finished enough to show in screenshots. I collect what bothers me on every screen first, starting with the iPhone check above, then fix it on its own branch.
+
 Still open:
 - Phone GPU check: Safari's own code is done in the iPhone simulator (it matches Chrome on the same pixels; its resize moves a photo up to 3.4%). Still to do: the 17 calibration photos through `calibrate.html` on my phone as the laptop's exact resized pixels (`dev/fixtures/liftlens-phone-test.zip`), compared with the laptop's readings. If the phone reads differently, a baseline on one device and a check-in on another adds wobble.
 - BACKLOG: side-on photos, flexed poses, body touching the frame edges, back photos as a feature.
