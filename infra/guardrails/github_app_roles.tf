@@ -85,6 +85,14 @@ locals {
       ]
     },
     {
+      # My domain's certificate: its status and tags. CloudFront reads
+      # certificates from us-east-1. The private key can't be read this way.
+      Sid      = "ReadCertificate"
+      Effect   = "Allow"
+      Action   = ["acm:DescribeCertificate", "acm:ListTagsForCertificate"]
+      Resource = "arn:aws:acm:us-east-1:${local.account_id}:certificate/*"
+    },
+    {
       # The table's settings and the user pool's app clients, never their contents.
       Sid    = "ReadTableAndUserPoolSettings"
       Effect = "Allow"

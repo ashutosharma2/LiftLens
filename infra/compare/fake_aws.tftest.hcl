@@ -69,6 +69,15 @@ mock_provider "aws" {
     override_during = plan
     values          = { arn = "arn:aws:cloudfront::000000000000:function/fake" }
   }
+  # Only there while the app has a domain of its own.
+  override_resource {
+    target          = module.web.aws_acm_certificate.site
+    override_during = plan
+    values = {
+      arn    = "arn:aws:acm:us-east-1:000000000000:certificate/fake"
+      status = "ISSUED"
+    }
+  }
   override_resource {
     target          = module.web.aws_cloudfront_origin_access_control.s3
     override_during = plan

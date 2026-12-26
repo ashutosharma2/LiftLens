@@ -24,6 +24,8 @@ In Terraform the name is optional (`custom_domain`, empty by default), and it go
 1. Setting `custom_domain` creates the certificate. The output `certificate_dns_record` is the record to add at the registrar.
 2. Once AWS shows the certificate as issued, setting `custom_domain_live` adds the name and the certificate to the distribution. If the certificate isn't issued yet, Terraform stops with a message saying what to do, before it touches the distribution. Then the domain itself is pointed at CloudFront.
 
+Both settings are committed as defaults in `infra/app/variables.tf`, so a plan made by GitHub ([ADR-018](018-apply-the-app-stack-from-github.md)) knows about the name too. Without them, GitHub would plan to remove it. Both applies run on my laptop: GitHub isn't allowed to create the certificate, and I don't merge until the name works. GitHub's roles can read the certificate's status and tags, which a plan needs.
+
 Clearing `custom_domain` undoes both. Terraform moves the distribution back to CloudFront's certificate first and deletes mine after that.
 
 What it costs:
@@ -43,6 +45,6 @@ Alternatives considered:
 
 Checked on 2026-12-23 with Terraform's mock provider, so without AWS: no name set, certificate only, live, name cleared, live before the certificate is issued (refused), and badly written names (refused).
 
-Two plans against the real account on the same day matched the design. With no name set, nothing changes. With a name set, the certificate is the only thing added, and the distribution isn't touched. Nothing has been applied, so the DNS check and the live address are still untested.
+Two plans against the real account on the same day matched the design. With no name set, nothing changes. With a name set, the certificate is the only thing added, and the distribution isn't touched. On 2026-12-26 I compared the three steps with each other the way a pull request does ([ADR-019](019-compare-the-code-on-a-pull-request.md)): no name changes nothing, a name adds the certificate and nothing else, and going live changes only the distribution's names and certificate. Nothing has been applied, so the DNS check and the live address are still untested.
 
 Still to decide is what happens near the end of the year to people who use the name and to anything saved on a phone under it. That has to be settled before photo posters ([ADR-014](014-posters-and-a-plain-app.md), step 2) are built.

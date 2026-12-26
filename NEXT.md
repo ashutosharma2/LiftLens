@@ -1,11 +1,11 @@
 # Next session: one task
 
 **Next: finish M4** (M5 was finished on 2026-12-26 with [two AWS sign-ins](docs/adr/020-two-aws-sign-ins.md))
-The site has been on CloudFront's Free plan since 2026-12-26. Next: claim the free domain, a step for me in a browser. The details are under "Still open from M4" below.
+The site has been on CloudFront's Free plan since 2026-12-26. Next: claim the free domain, a step for me in a browser, then the two applies in [ADR-015](docs/adr/015-own-domain-for-a-year.md).
 
-On my iPhone, from 2027-01-01 and not before, because the storage test needs a week without LiftLens on it:
-1. Open LiftLens in Chrome and from the home screen, and note whether I'm still signed in.
-2. Save a check-in, once on Wi-Fi and once on mobile data.
+Then on my iPhone, in a private Safari tab. The storage test needs LiftLens left alone in Chrome and on the home screen until 2027-01-01, and a private tab shares no storage with either.
+1. Go through Overview, a report, Progress and the 3D figure.
+2. Save a check-in on Wi-Fi with the live guide, and one on mobile data with my arms off on purpose. The second should show "Use photo" and save flagged, with the angles in its explanation (step 3 of [ADR-013](docs/adr/013-live-pose-guide.md)).
 3. Within three hours, look at what the firewall flagged ([how](infra/README.md#reference-the-free-plan-and-its-firewall)). If it flagged none of my requests, switch it from counting to blocking and save one more check-in. At the same time, decide on a limit per IP address.
 
 Also still open: sign in on the live site once and check that my check-ins show up.
@@ -13,8 +13,7 @@ Also still open: sign in on the live site once and check that my check-ins show 
 **The new look on my phone, and a storage test for photo posters**
 Step 1 of [ADR-014](docs/adr/014-posters-and-a-plain-app.md) is built (2026-12-22): a poster for every check-in, made from its two measured widths, and a plain app around it. It has been on the live site since the same day, but the signed-in pages have only been seen on the laptop.
 
-1. Go through the live site on my iPhone: Overview, a report, Progress, and one check-in with the live guide. Take one photo with my arms off on purpose; it should show "Use photo" and save flagged with the angles in its explanation (step 3 of [ADR-013](docs/adr/013-live-pose-guide.md)).
-2. The storage test started on 2026-12-23: I signed in to LiftLens in Chrome and from the home screen. I use the phone as usual but don't open LiftLens on it until 2027-01-01, so the rest of item 1 waits until then too. If I'm still signed in, the phone kept what the page stored (the sign-in itself lasts 30 days). Photo posters (step 2) depend on the answer.
+The storage test started on 2026-12-23: I signed in to LiftLens in Chrome and from the home screen, and I don't open it in either until 2027-01-01. If I'm still signed in then, the phone kept what the page stored (the sign-in itself lasts 30 days). Photo posters (step 2) depend on the answer.
 
 After that, or while the storage test runs, since it needs only the phone's camera and the laptop: session A of the [arm-angle sweep](docs/arm-angle-sweep.md), about 18 photos at 8° to 30° in a random order. `calibrate.html` prints the per-side numbers it needs.
 
