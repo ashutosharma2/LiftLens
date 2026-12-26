@@ -14,14 +14,14 @@ Also still open: sign in on the live site once and check that my check-ins show 
 Step 1 of [ADR-014](docs/adr/014-posters-and-a-plain-app.md) is built (2026-12-22): a poster for every check-in, made from its two measured widths, and a plain app around it. It has been on the live site since the same day, but the signed-in pages have only been seen on the laptop.
 
 1. Go through the live site on my iPhone: Overview, a report, Progress, and one check-in with the live guide. Take one photo with my arms off on purpose; it should show "Use photo" and save flagged with the angles in its explanation (step 3 of [ADR-013](docs/adr/013-live-pose-guide.md)).
-2. Test whether the phone keeps what a page stores: in Chrome after a week without opening LiftLens, and in LiftLens added to the home screen. Photo posters (step 2) depend on the answer.
+2. The storage test started on 2026-12-23: I signed in to LiftLens in Chrome and from the home screen. I use the phone as usual but don't open LiftLens on it until 2027-01-01, so the rest of item 1 waits until then too. If I'm still signed in, the phone kept what the page stored (the sign-in itself lasts 30 days). Photo posters (step 2) depend on the answer.
 
 After that, or while the storage test runs, since it needs only the phone's camera and the laptop: session A of the [arm-angle sweep](docs/arm-angle-sweep.md), about 18 photos at 8° to 30° in a random order. `calibrate.html` prints the per-side numbers it needs.
 
 Later: session B of the sweep on another day, then the fit; and step 2 of the guide (arm to waist gap, facing, framing, ghost arms).
 
 Still open from M4:
-- A readable address instead of CloudFront's random one: my own domain, free for its first year through the GitHub student pack, and given up after that so the project stays at $0. The pack was approved on 2026-12-23, and its offers open about three days later. Still to decide: what happens to people's bookmarks and to posters saved on a phone when the name ends. Photo posters wait for this too, because a browser keeps stored files per address.
+- A readable address instead of CloudFront's random one: my own domain, free for its first year through the GitHub student pack, and given up after that so the project stays at $0. The Terraform is written and off by default ([ADR-015](docs/adr/015-own-domain-for-a-year.md)); next is registering the name, then the two applies. The pack was approved on 2026-12-23, and its offers open about three days later. Still to decide: what happens to people's bookmarks and to posters saved on a phone when the name ends. Photo posters wait for this too, because a browser keeps stored files per address.
 - Still to look at on a phone: the 3D figure. The diagrams, README and project story are up to date (2026-12-25), and a check-in on my phone through the live site is done (2026-12-21, iPhone, Chrome).
 - Let the firewall block, after the iPhone check above. The Free plan also covers my own domain once I have it.
 
